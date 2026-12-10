@@ -53,6 +53,8 @@ export interface DebugHook {
   /** The large on-screen cue (the slack interval), if shown. */
   cue(): string | null;
   endCardOpen(): boolean;
+  titleOpen(): boolean;
+  soundOn(): boolean;
   overlookOpen(): boolean;
   deathCardOpen(): boolean;
   /** Name tags shown over markers of the fallen. */
@@ -150,6 +152,8 @@ export function installDebugHook(session: GameSession, game: Phaser.Game): Debug
       return el && !el.hidden ? (el.querySelector('.cue-label')?.textContent ?? '') : null;
     },
     endCardOpen: () => session.endCardOpen,
+    titleOpen: () => session.titleOpen,
+    soundOn: () => session.soundOn,
     overlookOpen: () => session.overlookOpen,
     deathCardOpen: () => session.deathCardOpen,
     labels: () => [...document.querySelectorAll('#hud .world-label-text')].map((el) => el.textContent ?? ''),

@@ -1,6 +1,7 @@
 /**
  * The end card: shown once per save on crossing the fixed bridge. Title,
- * which way it went, a credits placeholder, and two ways on.
+ * which way it went, the credits, and two ways on. It sits low in the window
+ * so the fixed bridge and the explorer stay in view above it.
  */
 export interface EndCardHandlers {
   onKeepExploring: () => void;
@@ -21,13 +22,21 @@ export class EndCard {
     this.root.setAttribute('aria-labelledby', 'end-title');
     this.root.innerHTML = `
       <div class="end-panel">
-        <p class="end-kicker">The bridge holds</p>
-        <h1 id="end-title">After the Republic</h1>
-        <div class="end-summary"></div>
-        <p class="end-credits">A proof-of-concept demo. Credits to come.</p>
-        <div class="end-actions">
-          <button type="button" data-action="keep">Keep exploring</button>
-          <button type="button" data-action="new">New game</button>
+        <div class="end-story">
+          <p class="end-kicker">The bridge holds</p>
+          <h1 id="end-title">After the Republic</h1>
+          <div class="end-summary"></div>
+        </div>
+        <div class="end-side">
+          <div class="end-credits">
+            <p>A proof-of-concept demo by Nathan Watkins</p>
+            <p>Built with Phaser 3</p>
+            <p>All art and sound in this build are placeholders generated in code.</p>
+          </div>
+          <div class="end-actions">
+            <button type="button" data-action="keep">Keep exploring</button>
+            <button type="button" data-action="new">New game</button>
+          </div>
         </div>
       </div>`;
     const summary = this.root.querySelector<HTMLElement>('.end-summary');

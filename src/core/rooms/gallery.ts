@@ -72,7 +72,7 @@ export const gallery: RoomDef = {
       w: 192,
       h: 416,
       washTo: { room: 'gallery', x: 622 },
-      place: 'on the far bank',
+      place: "on the gallery's far bank",
     },
   ],
   props: [

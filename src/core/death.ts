@@ -24,7 +24,7 @@ export const BODY = {
 const DEFAULT_PLACE: Readonly<Record<RoomId, string>> = {
   camp: 'at the camp',
   gallery: 'in the gallery',
-  farbank: 'beyond the far bank',
+  farbank: 'on the far bank',
 };
 
 export function regionAt(roomId: RoomId, pos: Vec): Region | null {

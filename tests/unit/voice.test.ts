@@ -137,6 +137,28 @@ describe('voice director', () => {
     expect(director.tick(5000 + LINE_GAP_MS, () => {})).toMatchObject([{ type: 'start', line: { id: 'c' } }]);
   });
 
+  it('drops place-bound lines when the room is left, and keeps event lines', () => {
+    const director = new VoiceDirector([
+      line('arrive'),
+      line('hook', { triggers: ['zone:camp.rigger'], replay: { kind: 'repeat', minGapMs: 0 } }),
+    ]);
+    const state = createInitialState();
+    director.trigger('event:arrive', state, 0);
+    director.tick(0, () => {});
+    // The zone line waits behind the playing one, and the explorer leaves for the gallery.
+    director.trigger('zone:camp.rigger', state, 100);
+    expect(director.queued.map((l) => l.id)).toEqual(['hook']);
+    expect(director.leaveRoom(200)).toBeNull();
+    expect(director.queued).toEqual([]);
+    expect(director.current?.line.id).toBe('arrive');
+    // A zone line already playing ends.
+    director.tick(5000, () => {});
+    director.trigger('zone:camp.rigger', state, 5000);
+    director.tick(5000 + LINE_GAP_MS, () => {});
+    expect(director.current?.line.id).toBe('hook');
+    expect(director.leaveRoom(5400)).toMatchObject({ type: 'end', skipped: true, line: { id: 'hook' } });
+  });
+
   it('skips the current line and moves on after the gap', () => {
     const director = new VoiceDirector([line('a'), line('b')]);
     const state = createInitialState();

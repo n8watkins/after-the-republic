@@ -63,7 +63,7 @@ async function state(page: Page) {
 }
 
 async function reloadOn(page: Page, ledge: Ledge): Promise<void> {
-  await page.goto('./');
+  await page.goto('./?skip');
   await page.waitForFunction(() => window.__atr?.ready === true, null, { timeout: 30_000 });
   await waitForRoom(page, 'farbank');
   expect(await onLedge(page)).toBe(ledge);
@@ -224,7 +224,7 @@ test("the keepsake goes on the rigger's bench once, gets the rigger's word, and 
   await walkTo(page, 470, 250);
   await snap(page, 'keepsake-camp');
   // A reload does not deliver it twice or replay the line.
-  await page.goto('./');
+  await page.goto('./?skip');
   await page.waitForFunction(() => window.__atr?.ready === true, null, { timeout: 30_000 });
   await waitForRoom(page, 'camp');
   const s = await state(page);

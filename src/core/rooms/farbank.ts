@@ -37,6 +37,8 @@ const PIER_SOUTH_Y = 340;
 /** An anchor's post: a small solid the spool flies past (ids match the anchor). */
 const post = (id: string, x: number, y: number): Collider => ({ id, kind: 'prop', x: x - 5, y: y - 6, w: 10, h: 6 });
 
+const WASH = { room: 'gallery', x: 622, y: 132 } as const;
+
 export const farbank: RoomDef = {
   id: 'farbank',
   name: 'The far bank',
@@ -172,9 +174,11 @@ export const farbank: RoomDef = {
   // The water under the gaps runs out through the gallery's culvert: a body
   // that cannot be reached here comes ashore on the gallery's near bank.
   regions: [
-    { id: 'ledge-a', reach: 'road', x: 32, y: FLOOR_TOP, w: 224, h: FLOOR_H, washTo: { room: 'gallery', x: 622, y: 132 }, place: 'beyond the far bank' },
-    { id: 'ledge-b', reach: 'lift', x: 352, y: FLOOR_TOP, w: 160, h: FLOOR_H, washTo: { room: 'gallery', x: 622, y: 132 }, place: 'beyond the far bank' },
-    { id: 'ledge-c', reach: 'lift', x: 608, y: FLOOR_TOP, w: 160, h: FLOOR_H, washTo: { room: 'gallery', x: 622, y: 132 }, place: 'beyond the far bank' },
-    { id: 'ledge-d', reach: 'lift', x: 880, y: FLOOR_TOP, w: 176, h: FLOOR_H, washTo: { room: 'gallery', x: 622, y: 132 }, place: 'at the overlook' },
+    { id: 'ledge-a', reach: 'road', x: 32, y: FLOOR_TOP, w: 224, h: FLOOR_H, washTo: WASH, place: 'on the far bank, by the doorway' },
+    { id: 'ledge-b', reach: 'lift', x: 352, y: FLOOR_TOP, w: 160, h: FLOOR_H, washTo: WASH, place: 'on the far bank, past the first gap' },
+    { id: 'ledge-c', reach: 'lift', x: 608, y: FLOOR_TOP, w: 160, h: FLOOR_H, washTo: WASH, place: 'on the far bank, before the boom' },
+    // The lip (the overlook's zone) is named on its own; the rest of the ledge lies past the boom.
+    { id: 'lip-d', reach: 'lift', x: 1024, y: FLOOR_TOP, w: 32, h: FLOOR_H, washTo: WASH, place: 'at the overlook' },
+    { id: 'ledge-d', reach: 'lift', x: 880, y: FLOOR_TOP, w: 144, h: FLOOR_H, washTo: WASH, place: 'on the far bank, past the boom' },
   ],
 };

@@ -4,6 +4,11 @@ import type { DebugHook } from '../src/game/debugHook';
 type Explorer = NonNullable<ReturnType<DebugHook['explorer']>>;
 export type Tender = NonNullable<ReturnType<DebugHook['tender']>>;
 
+/**
+ * The game opens on its title screen. Tests that are not about the title skip
+ * it with a query parameter: `?new` starts a fresh game and `?skip` continues
+ * the save (both go straight into play). Reload with `./?skip`, never `./`.
+ */
 export async function boot(page: Page, path = './?new'): Promise<void> {
   await page.goto(path);
   await page.waitForFunction(() => window.__atr?.ready === true, null, { timeout: 30_000 });
@@ -45,7 +50,7 @@ export async function bootWithSave(page: Page, state: Record<string, unknown>): 
     localStorage.setItem('after-the-republic.save', save);
     sessionStorage.setItem('atr-seeded', '1');
   }, raw);
-  await boot(page, './');
+  await boot(page, './?skip');
 }
 
 export async function tender(page: Page): Promise<Tender> {

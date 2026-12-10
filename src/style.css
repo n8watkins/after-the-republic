@@ -270,7 +270,10 @@ kbd {
   text-transform: uppercase;
 }
 
-.pause button {
+.pause button,
+.title-menu button,
+.confirm-actions button,
+.end-actions button {
   font: inherit;
   padding: 0.4em 0.8em;
   color: var(--porcelain);
@@ -282,16 +285,199 @@ kbd {
 }
 
 .pause button:hover,
-.pause button:focus-visible {
+.pause button:focus-visible,
+.title-menu button:hover,
+.title-menu button:focus-visible,
+.confirm-actions button:hover,
+.confirm-actions button:focus-visible,
+.end-actions button:hover,
+.end-actions button:focus-visible {
   border-color: var(--ochre);
   outline: 3px solid var(--ochre);
   outline-offset: 2px;
 }
 
-.pause-help {
-  margin: 0.4em 0 0;
-  font-size: 0.7em;
+.pause button[aria-expanded='true'] {
+  border-color: var(--sea-glass);
+}
+
+.pause-controls {
+  padding: 0.5em 0.7em;
+  background: var(--ink);
+  border-left: 4px solid var(--sea-glass);
+  font-size: 0.78em;
+}
+
+/* ---- Controls list (title screen and pause menu) ---- */
+
+.controls-list {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.3em 2em;
+  margin: 0;
+}
+
+.controls-row {
+  display: flex;
+  align-items: baseline;
+  gap: 0.7em;
+}
+
+.controls-list dt {
+  flex: none;
+  min-width: 7.2em;
+  text-align: right;
+}
+
+.controls-list dd {
+  margin: 0;
   color: var(--sea-glass);
+}
+
+/* ---- Title screen ---- */
+
+.title-screen {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 38%, #1d333b 0%, var(--ink-deep) 62%, #0a1317 100%);
+  pointer-events: auto;
+}
+
+.title-panel {
+  box-sizing: border-box;
+  width: min(92vw, 44em);
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5em;
+  padding: 1em 1.5em;
+  text-align: center;
+}
+
+.title-kicker {
+  margin: 0;
+  font-size: 0.68em;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--sea-glass);
+}
+
+.title-panel h1 {
+  margin: 0;
+  font-size: clamp(1.8em, 4.2vh, 3.2em);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  line-height: 1.1;
+  text-transform: uppercase;
+  text-shadow: 0 3px 0 var(--ink);
+}
+
+.title-premise {
+  max-width: 30em;
+  margin: 0 0 0.5em;
+  color: var(--sea-glass);
+  border-top: 4px solid var(--ochre);
+  padding-top: 0.6em;
+}
+
+.title-menu {
+  width: min(100%, 15em);
+  display: flex;
+  flex-direction: column;
+  gap: 0.5em;
+}
+
+.title-note {
+  margin: 0.2em 0 0;
+  padding: 0.3em 0.8em;
+  font-size: 0.78em;
+  color: var(--coral);
+  border-left: 4px solid var(--coral);
+  background: rgb(16 27 33 / 0.82);
+}
+
+.title-controls {
+  margin-top: 0.8em;
+  padding-top: 0.7em;
+  border-top: 2px solid var(--slate);
+  font-size: 0.74em;
+}
+
+.title-controls h2 {
+  margin: 0 0 0.5em;
+  font-size: 0.9em;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--sea-glass);
+}
+
+.title-controls .controls-list {
+  grid-template-columns: 1fr 1fr;
+  text-align: left;
+}
+
+@media (max-width: 760px) {
+  .title-controls .controls-list {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* A question in the page: dims the title, takes focus. */
+.confirm {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(10 19 23 / 0.8);
+}
+
+.confirm-panel {
+  box-sizing: border-box;
+  width: min(90vw, 26em);
+  padding: 1.1em 1.5em 1.3em;
+  background: var(--ink-deep);
+  border: 2px solid var(--slate);
+  border-top: 4px solid var(--coral);
+  border-radius: 4px;
+}
+
+.confirm-panel h2 {
+  margin: 0 0 0.3em;
+  font-size: 1.2em;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.confirm-panel p {
+  margin: 0 0 1em;
+  color: var(--sea-glass);
+}
+
+.confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6em;
+}
+
+/* ---- A short message ---- */
+
+.notice {
+  position: absolute;
+  top: calc(var(--hud-gap) + 2.6em);
+  left: 50%;
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  max-width: min(90vw, 34em);
+  padding: 0.4em 1em;
+  text-align: center;
+  background: rgb(16 27 33 / 0.92);
+  border: 2px solid var(--slate);
+  border-left: 4px solid var(--coral);
+  border-radius: 4px;
 }
 
 /* ---- Conversation ---- */
@@ -483,24 +669,46 @@ kbd {
 
 /* ---- End card ---- */
 
+/* A low panel over a soft shade, so the fixed bridge and the explorer stay in view above it. */
 .end-card {
   position: absolute;
   inset: 0;
-  display: grid;
-  place-items: center;
-  background: rgb(10 19 23 / 0.8);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0 0 var(--hud-gap);
+  background: linear-gradient(to top, rgb(10 19 23 / 0.78) 0%, rgb(10 19 23 / 0.5) 38%, rgb(10 19 23 / 0) 62%);
   pointer-events: auto;
 }
 
 .end-panel {
   box-sizing: border-box;
-  width: min(90vw, 28em);
-  padding: 1.2em 1.6em 1.4em;
-  text-align: center;
+  width: min(94vw, 56em);
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 0.4em 2em;
+  align-items: center;
+  padding: 0.9em 1.5em 1em;
   background: var(--ink-deep);
   border: 2px solid var(--slate);
   border-top: 4px solid var(--ochre);
   border-radius: 4px;
+}
+
+.end-story {
+  text-align: left;
+}
+
+.end-side {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8em;
+}
+
+@media (max-width: 700px) {
+  .end-panel {
+    grid-template-columns: 1fr;
+  }
 }
 
 .end-kicker {
@@ -512,41 +720,37 @@ kbd {
 }
 
 .end-panel h1 {
-  margin: 0.15em 0 0.5em;
+  margin: 0.15em 0 0.4em;
   font-size: 1.5em;
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
 
 .end-summary {
-  margin: 0 0 0.6em;
+  margin: 0;
 }
 
 .end-credits {
-  margin: 0 0 1.1em;
-  font-size: 0.72em;
+  padding-left: 0.8em;
+  border-left: 4px solid var(--slate);
+  font-size: 0.74em;
   color: var(--sea-glass);
+}
+
+.end-credits p {
+  margin: 0 0 0.25em;
+}
+
+.end-credits p:first-child {
+  color: var(--porcelain);
 }
 
 .end-actions {
   display: flex;
-  justify-content: center;
   flex-wrap: wrap;
   gap: 0.6em;
 }
 
-.end-actions button {
-  font: inherit;
-  padding: 0.4em 0.9em;
-  color: var(--porcelain);
-  background: var(--ink);
-  border: 2px solid var(--slate);
-  border-radius: 4px;
-  cursor: pointer;
-}
-
-.end-actions button:hover,
-.end-actions button:focus-visible,
 .end-actions button:focus {
   border-color: var(--ochre);
   outline: 3px solid var(--ochre);

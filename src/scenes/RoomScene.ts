@@ -134,15 +134,19 @@ export class RoomScene extends Phaser.Scene {
     this.setupInput();
     this.setupCamera();
 
-    if (this.session.lastRoomTitle !== this.room.name) {
-      this.session.hud.showRoomTitle(this.room.name);
-      this.session.lastRoomTitle = this.room.name;
-    }
+    // The room's name is shown when play begins (not under the title screen).
+    const offTitle =
+      this.session.lastRoomTitle !== this.room.name
+        ? this.session.whenPlaying(() => {
+            this.session.hud.showRoomTitle(this.room.name);
+            this.session.lastRoomTitle = this.room.name;
+          })
+        : () => {};
 
     const offState = this.session.store.subscribe(() => this.refreshFlags());
     const offPause = this.session.onPause((paused) => this.onPause(paused));
     const offNew = this.session.onNewGame(() => this.scene.restart());
-    this.cleanups = [offState, offPause, offNew, ...this.features.map((f) => () => f.dispose?.())];
+    this.cleanups = [offState, offPause, offNew, offTitle, ...this.features.map((f) => () => f.dispose?.())];
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       for (const c of this.cleanups) c();
       this.cleanups = [];
@@ -152,8 +156,9 @@ export class RoomScene extends Phaser.Scene {
     // A restart while the world is stopped (new game from the menu) stays stopped until resumed.
     this.events.once(Phaser.Scenes.Events.CREATE, () => {
       if (this.session.halted) this.sys.pause();
-      // A reload during the death beat: the card is still due.
-      resumeDeathCard(this.session);
+      // A reload during the death beat: the card is still due (after the title screen).
+      const offCard = this.session.whenPlaying(() => resumeDeathCard(this.session));
+      this.cleanups.push(offCard);
     });
   }
 
@@ -360,7 +365,12 @@ export class RoomScene extends Phaser.Scene {
     if (paused) {
       this.sys.pause();
     } else {
+      // Nothing held or pressed before the stop carries over: no stuck keys, no stale clicks.
       this.input.keyboard?.resetKeys();
+      this.attackQueued = false;
+      this.dodgeQueued = false;
+      this.interactQueued = false;
+      this.spoolQueuedMs = 0;
       this.sys.resume();
     }
   }
@@ -462,6 +472,8 @@ export class RoomScene extends Phaser.Scene {
     this.session.transitioning = true;
     this.session.prompt = null;
     this.session.hud.setPrompt(null);
+    // Lines that belong to this room's places must not play in the next.
+    this.session.leaveRoom();
     this.sim.moving = false;
     const cam = this.cameras.main;
     cam.fadeOut(FADE_MS, 22, 36, 43);

@@ -43,7 +43,7 @@ const subtitle = (page: Page) => page.evaluate(() => window.__atr?.subtitle()?.t
 
 /** Load the page again from the game's own save (never `?new`, which starts over). */
 async function reload(page: Page): Promise<void> {
-  await page.goto('./');
+  await page.goto('./?skip');
   await page.waitForFunction(() => window.__atr?.ready === true, null, { timeout: 30_000 });
   await page.waitForTimeout(350);
 }

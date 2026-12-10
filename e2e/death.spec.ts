@@ -29,7 +29,7 @@ async function state(page: Page) {
 }
 
 async function reload(page: Page): Promise<void> {
-  await page.goto('./');
+  await page.goto('./?skip');
   await page.waitForFunction(() => window.__atr?.ready === true, null, { timeout: 30_000 });
 }
 
@@ -181,7 +181,7 @@ test('lost to the boom with the spool and keepsake: the water brings the body ba
   await readDeathCard(
     page,
     [
-      'Fell at the overlook.',
+      'Fell on the far bank, past the boom.',
       "The water carried the body back to the gallery's near bank.",
       'It still holds the magnetic spool and worn gear tooth.',
       'Next down the lift: Oren.',

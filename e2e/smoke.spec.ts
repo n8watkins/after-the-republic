@@ -96,7 +96,7 @@ test('camp to gallery and back: pickup, voice line, lift, collision, dodge, swin
   expect([home.x, home.y]).toEqual([496, 384]);
 
   // The trip was saved: a reload restores camp with the pry bar, once.
-  await page.goto('./');
+  await page.goto('./?skip');
   await page.waitForFunction(() => window.__atr?.ready === true);
   const reloaded = await page.evaluate(() => window.__atr?.state());
   expect(reloaded?.roomId).toBe('camp');
