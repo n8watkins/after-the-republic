@@ -49,6 +49,7 @@ export const camp: RoomDef = {
     { id: 'winch', kind: 'prop', x: 512, y: 192, w: 32, h: 12 },
     { id: 'crate', kind: 'prop', x: 238, y: 336, w: 36, h: 12 },
     { id: 'rigger', kind: 'prop', x: 474, y: 222, w: 16, h: 8 },
+    { id: 'bench', kind: 'prop', x: 418, y: 212, w: 36, h: 8 },
   ],
   zones: [
     { id: 'camp.rigger', x: 392, y: 150, w: 210, h: 150 },
@@ -84,6 +85,9 @@ export const camp: RoomDef = {
       hiddenWhenFlag: 'taken:camp.pry-bar',
     },
     { id: 'rigger', art: 'rigger', x: 482, y: 230, layer: 'standing', animate: true, shadow: true },
+    // The rigger's bench: tools, a coil of line, and the keepsake once it is home.
+    { id: 'bench', art: 'prop.bench', x: 436, y: 220, layer: 'standing' },
+    { id: 'keepsake', art: 'item.tooth', x: 442, y: 205, layer: 'standing', shownWhenFlag: 'keepsake.home' },
   ],
   interactables: [
     {

@@ -1,7 +1,7 @@
 import { walkSolids } from './crossing';
 import { footBox } from './explorer';
 import { rectsOverlap, type Rect } from './geometry';
-import { getRoom } from './rooms';
+import { getRoom, type RoomId } from './rooms';
 import { isShown, type WorldState } from './state';
 import { TENDER } from './tender';
 
@@ -10,8 +10,8 @@ import { TENDER } from './tender';
  * anything has moved: walls, water (with the slab cut out only where it holds
  * for good, after the alliance) and the tender's body.
  */
-export function solidsOnLoad(state: Readonly<WorldState>): Rect[] {
-  const room = getRoom(state.roomId);
+export function solidsOnLoad(state: Readonly<WorldState>, roomId: RoomId = state.roomId): Rect[] {
+  const room = getRoom(roomId);
   const colliders = room.colliders.filter((c) => isShown(state, c));
   if (!room.areas.some((a) => a.kind === 'tender-bay')) return colliders;
   const lane = room.areas.find((a) => a.kind === 'slab-lane');

@@ -1,9 +1,25 @@
 import { test, type Page } from '@playwright/test';
-import { boot, bootWithSave, gallerySave, pressInteract, waitForRoom, waitForTender, walkTo } from '../../e2e/helpers';
+import {
+  BY_FAR_DOOR,
+  LIFTS,
+  SHOTS,
+  enterFarBank,
+  leaveFarBank,
+  liftAcross,
+  spoolAcross,
+  walkToLip,
+} from '../../e2e/farbankRoute';
+import { boot, bootWithSave, clickRoom, explorer, gallerySave, pressInteract, tender, waitForRoom, waitForTender, walkTo } from '../../e2e/helpers';
 
 /**
- * The demo clips: each ending, from camp to the end card, played by real
- * keyboard input against the built game. Saved as <ending>.webm in ATR_DEMO_DIR.
+ * The demo clips, played by real keyboard and mouse input against the built
+ * game, saved as WebM (1280x720) in ATR_DEMO_DIR:
+ *   salvage.webm   from a fresh save: the fight, the spool, the far bank and
+ *                  the overlook, the keepsake home, the winch and the end card
+ *   alliance.webm  from a fresh save: the pin, the tender's lifts over the far
+ *                  bank, the overlook, the keepsake home and the end card
+ *   death.webm     a fall in the fight, the card, the successor at camp, the
+ *                  body found and its marker
  */
 const DIR = process.env.ATR_DEMO_DIR ?? '';
 
@@ -28,12 +44,16 @@ async function quiet(page: Page, timeout = 8000): Promise<void> {
   await page.waitForFunction(() => window.__atr?.subtitle() === null, null, { timeout });
 }
 
-async function finish(page: Page, name: string): Promise<void> {
-  await page.waitForFunction(() => window.__atr?.endCardOpen() === true);
-  await page.waitForTimeout(3500);
+async function save(page: Page, name: string): Promise<void> {
   const video = page.video();
   await page.close();
   await video?.saveAs(`${DIR}/${name}.webm`);
+}
+
+async function finish(page: Page, name: string): Promise<void> {
+  await page.waitForFunction(() => window.__atr?.endCardOpen() === true);
+  await page.waitForTimeout(3500);
+  await save(page, name);
 }
 
 async function crossBridge(page: Page): Promise<void> {
@@ -44,21 +64,138 @@ async function crossBridge(page: Page): Promise<void> {
   await page.waitForFunction(() => window.__atr?.endCardOpen() === true, null, { timeout: 5000 }).finally(() => page.keyboard.up('d'));
 }
 
-test('alliance: from camp, free the counterweight, home across the bridge', async ({ page }) => {
-  await boot(page);
-  await walkTo(page, 420, 290);
-  await quiet(page);
-  await walkTo(page, 470, 262);
-  await pressInteract(page, 'Talk');
-  await reply(page, 'What are you listening for?', 1400);
-  await page.waitForFunction(() => window.__atr?.talk()?.revealed === true);
-  await page.waitForTimeout(1500);
-  await page.keyboard.press('Escape');
-
+async function downToGallery(page: Page): Promise<void> {
   await walkTo(page, 496, 300);
   await walkTo(page, 496, 444);
   await pressInteract(page, 'Ride the lift down');
   await waitForRoom(page, 'gallery');
+}
+
+async function upToCamp(page: Page): Promise<void> {
+  await walkTo(page, 112, 300);
+  await walkTo(page, 112, 436);
+  await pressInteract(page, 'Ride the lift up');
+  await waitForRoom(page, 'camp');
+}
+
+/** The tooth, then the overlook (held a while), then back to play. */
+async function keepsakeAndOverlook(page: Page): Promise<void> {
+  await walkTo(page, 1010, 360);
+  await pressInteract(page, 'Pick up the worn tooth');
+  await page.waitForTimeout(1600);
+  await walkTo(page, 1010, 300);
+  await walkToLip(page);
+  await page.waitForTimeout(5500);
+  await page.keyboard.press('x');
+  await page.waitForTimeout(700);
+}
+
+const WATCH = { x: 300, y: 300 } as const;
+const BESIDE = { x: 556, y: 274 } as const;
+const TENDER_BODY = { x: 556, y: 230 } as const;
+
+/** Hit it once for the warning, again to start the fight. */
+async function provoke(page: Page): Promise<void> {
+  await walkTo(page, WATCH.x, WATCH.y);
+  await waitForTender(page, (t) => t.phase === 'hold');
+  await walkTo(page, BESIDE.x - 40, BESIDE.y);
+  await walkTo(page, BESIDE.x, BESIDE.y);
+  await clickRoom(page, TENDER_BODY.x, TENDER_BODY.y);
+  await page.waitForFunction(() => window.__atr?.tender()?.warning === true);
+  await page.waitForTimeout(1800);
+  await clickRoom(page, TENDER_BODY.x, TENDER_BODY.y);
+  await page.waitForFunction(() => window.__atr?.tender()?.mode === 'hostile');
+}
+
+/** The fight by real input: roll across each marked lane, close in on the rewind. */
+async function fight(page: Page): Promise<void> {
+  let dodgedLaunch = -1;
+  const deadline = Date.now() + 120_000;
+  for (;;) {
+    const t = await tender(page);
+    if (t.mode === 'defeated') return;
+    if (Date.now() > deadline) throw new Error('the fight did not end');
+    const e = await explorer(page);
+    if (t.phase === 'mark' && dodgedLaunch !== t.launches && t.lane) {
+      const sideways = Math.abs(t.lane.dirY) > Math.abs(t.lane.dirX) ? (e.x > 470 ? 'a' : 'd') : e.y > 300 ? 'w' : 's';
+      await page.keyboard.down(sideways);
+      await page.keyboard.press('Space');
+      await page.waitForTimeout(260);
+      await page.keyboard.up(sideways);
+      dodgedLaunch = t.launches;
+      await waitForTender(page, (s) => s.phase === 'rewind' || s.mode !== 'hostile', 6000);
+      continue;
+    }
+    if (t.phase === 'rewind' || t.phase === 'ready' || t.phase === 'brace') {
+      if (Math.hypot(e.x - BESIDE.x, e.y - BESIDE.y) > 6) await walkTo(page, BESIDE.x, BESIDE.y, 4);
+      await clickRoom(page, TENDER_BODY.x, TENDER_BODY.y);
+      await page.waitForTimeout(380);
+      continue;
+    }
+    await page.waitForTimeout(30);
+  }
+}
+
+test('salvage: from a fresh save, the fight, the far bank and the overlook, home with the keepsake', async ({ page }) => {
+  test.setTimeout(420_000);
+  await boot(page);
+  // The pry bar from the crate first: it is what the fight is fought with.
+  await walkTo(page, 200, 362);
+  await walkTo(page, 256, 362);
+  await pressInteract(page, 'Take the pry bar');
+  await page.waitForTimeout(900);
+  await walkTo(page, 420, 300);
+  await downToGallery(page);
+  await provoke(page);
+  await fight(page);
+  await page.waitForTimeout(1200);
+  await walkTo(page, 536, 280);
+  await pressInteract(page, 'Pick it up');
+  await page.waitForTimeout(1800);
+
+  // Over the gallery's water with the spool, to the far bank and its doorway.
+  await walkTo(page, 600, 280);
+  await walkTo(page, 630, 236);
+  await clickRoom(page, 784, 220, 'right');
+  await page.waitForFunction(() => (window.__atr?.explorer()?.x ?? 0) > 740 && window.__atr?.spool()?.phase === 'stowed', null, { timeout: 8000 });
+  await walkTo(page, BY_FAR_DOOR.x, 200);
+  await walkTo(page, BY_FAR_DOOR.x, BY_FAR_DOOR.y);
+  await enterFarBank(page);
+
+  await spoolAcross(page, SHOTS.gap1East);
+  await walkTo(page, 392, 222);
+  await spoolAcross(page, SHOTS.gap2East);
+  await walkTo(page, 648, 240);
+  await spoolAcross(page, SHOTS.gap3East, true);
+  await keepsakeAndOverlook(page);
+
+  await spoolAcross(page, SHOTS.gap3West, true);
+  await spoolAcross(page, SHOTS.gap2West);
+  await spoolAcross(page, SHOTS.gap1West);
+  await leaveFarBank(page);
+
+  // Back over the water to the near bank and up the lift.
+  await walkTo(page, 760, 140);
+  await clickRoom(page, 604, 124, 'right');
+  await page.waitForFunction(() => (window.__atr?.explorer()?.x ?? 999) < 640 && window.__atr?.spool()?.phase === 'stowed', null, { timeout: 8000 });
+  await upToCamp(page);
+  await page.waitForTimeout(2500);
+  await quiet(page, 12_000);
+  await walkTo(page, 496, 300);
+  await walkTo(page, 528, 228);
+  await pressInteract(page, 'Mount the spool on the winch');
+  await page.waitForFunction(() => window.__atr?.campScene() === null, null, { timeout: 10_000 });
+  await quiet(page);
+  await crossBridge(page);
+  await finish(page, 'salvage');
+});
+
+test('alliance: from a fresh save, the pin, the tender carries the explorer over the far bank, home with the keepsake', async ({ page }) => {
+  test.setTimeout(420_000);
+  await boot(page);
+  await walkTo(page, 420, 290);
+  await quiet(page);
+  await downToGallery(page);
   await walkTo(page, 112, 300);
   await walkTo(page, 300, 300);
   await waitForTender(page, (t) => t.phase === 'hold');
@@ -85,44 +222,64 @@ test('alliance: from camp, free the counterweight, home across the bridge', asyn
   await waitForTender(page, (t) => t.phase === 'drive', 15_000);
   await page.waitForTimeout(1500);
 
+  // Over the slab, held for good now, and through the far doorway.
+  await walkTo(page, 332, 232);
+  await walkTo(page, 630, 232);
+  await walkTo(page, 760, 232);
+  await walkTo(page, BY_FAR_DOOR.x, BY_FAR_DOOR.y);
+  await enterFarBank(page);
+  await page.waitForTimeout(800);
+
+  await liftAcross(page, LIFTS.aEast);
+  await page.waitForTimeout(600);
+  await liftAcross(page, LIFTS.bEast);
+  await page.waitForTimeout(600);
+  await liftAcross(page, LIFTS.cEast);
+  await keepsakeAndOverlook(page);
+  await liftAcross(page, LIFTS.dWest);
+  await liftAcross(page, LIFTS.cWest);
+  await liftAcross(page, LIFTS.bWest);
+  await leaveFarBank(page);
+
+  await walkTo(page, 760, 232);
+  await walkTo(page, 620, 232);
   await walkTo(page, 332, 300);
-  await walkTo(page, 112, 300);
-  await walkTo(page, 112, 436);
-  await pressInteract(page, 'Ride the lift up');
-  await waitForRoom(page, 'camp');
+  await upToCamp(page);
   await page.waitForFunction(() => window.__atr?.campScene() === null, null, { timeout: 8000 });
-  await quiet(page);
+  await page.waitForTimeout(1000);
+  await quiet(page, 15_000);
   await crossBridge(page);
   await finish(page, 'alliance');
 });
 
-test('salvage: from camp with the spool won in the fight, the winch hauls the bridge', async ({ page }) => {
+test('death: a fall in the fight, the card, the successor, and the body found', async ({ page }) => {
+  test.setTimeout(240_000);
   await bootWithSave(
     page,
     gallerySave({
-      roomId: 'camp',
-      explorer: { name: 'Ines', x: 496, y: 444, facing: 'up', health: 4, maxHealth: 5 },
-      inventory: [
-        { uid: 'item-1', defId: 'pry-bar' },
-        { uid: 'item-2', defId: 'spool' },
-      ],
-      nextUid: 3,
-      flags: { 'taken:camp.pry-bar': true, 'tender.warned': true, 'tender.defeated': true, 'taken:gallery.spool': true },
-      tender: { health: 0 },
+      explorer: { name: 'Ines', x: 112, y: 392, facing: 'right', health: 1, maxHealth: 5 },
+      flags: { 'taken:camp.pry-bar': true, 'tender.warned': true },
     }),
   );
-  await page.waitForTimeout(800);
-  await walkTo(page, 496, 300);
-  await walkTo(page, 528, 228);
-  await pressInteract(page, 'Mount the spool on the winch');
-  await page.waitForFunction(() => window.__atr?.campScene() === null, null, { timeout: 10_000 });
-  await quiet(page);
-  await page.waitForTimeout(600);
-  await walkTo(page, 470, 262);
-  await pressInteract(page, 'Talk');
-  await page.waitForFunction(() => window.__atr?.talk()?.revealed === true);
-  await page.waitForTimeout(1600);
-  await page.keyboard.press('Escape');
-  await crossBridge(page);
-  await finish(page, 'salvage');
+  await walkTo(page, WATCH.x, WATCH.y);
+  await waitForTender(page, (t) => t.phase === 'hold');
+  await walkTo(page, BESIDE.x - 40, BESIDE.y);
+  await walkTo(page, BESIDE.x, BESIDE.y);
+  await clickRoom(page, TENDER_BODY.x, TENDER_BODY.y);
+  // Stand in the lane.
+  await page.waitForFunction(() => window.__atr?.deathCardOpen() === true, null, { timeout: 30_000 });
+  await page.waitForTimeout(3500);
+  await page.keyboard.press('x');
+  await page.waitForTimeout(4500);
+  await downToGallery(page);
+  const body = (await page.evaluate(() => window.__atr?.state().bodies[0])) ?? null;
+  if (!body) throw new Error('no body');
+  await walkTo(page, WATCH.x, WATCH.y);
+  await walkTo(page, body.x - 30, body.y + 10);
+  await page.waitForFunction(() => window.__atr?.subtitle()?.text.startsWith('There were two sets') === true, null, { timeout: 25_000 });
+  await page.waitForTimeout(1500);
+  await walkTo(page, body.x - 14, body.y + 6);
+  await pressInteract(page, "Search Ines's body");
+  await page.waitForTimeout(4000);
+  await save(page, 'death');
 });

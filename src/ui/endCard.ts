@@ -23,7 +23,7 @@ export class EndCard {
       <div class="end-panel">
         <p class="end-kicker">The bridge holds</p>
         <h1 id="end-title">After the Republic</h1>
-        <p class="end-summary"></p>
+        <div class="end-summary"></div>
         <p class="end-credits">A proof-of-concept demo. Credits to come.</p>
         <div class="end-actions">
           <button type="button" data-action="keep">Keep exploring</button>
@@ -45,8 +45,15 @@ export class EndCard {
     return !this.root.hidden;
   }
 
-  show(summary: string): void {
-    this.summary.textContent = summary;
+  /** `summary` is one line per paragraph: which way it went, then the keepsake if it came home. */
+  show(summary: readonly string[]): void {
+    this.summary.replaceChildren(
+      ...summary.map((text) => {
+        const p = document.createElement('p');
+        p.textContent = text;
+        return p;
+      }),
+    );
     this.root.hidden = false;
     this.buttons[0]?.focus();
   }

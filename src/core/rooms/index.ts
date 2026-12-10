@@ -1,8 +1,9 @@
 import { camp } from './camp';
+import { farbank } from './farbank';
 import { gallery } from './gallery';
 import type { RoomDef, RoomId, Spawn } from './types';
 
-export const ROOMS: Readonly<Record<RoomId, RoomDef>> = { camp, gallery };
+export const ROOMS: Readonly<Record<RoomId, RoomDef>> = { camp, gallery, farbank };
 
 export function getRoom(id: RoomId): RoomDef {
   return ROOMS[id];
@@ -19,3 +20,4 @@ export function getSpawn(room: RoomDef, spawnId: string): Spawn {
 }
 
 export type * from './types';
+export { isGapKind } from './types';

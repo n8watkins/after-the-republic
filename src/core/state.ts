@@ -1,9 +1,12 @@
+import { FIRST_EXPLORER, type CloakId } from './identity';
 import { getItemDef, type ItemInstance } from './items';
 import type { Facing, PickupInteractable, RoomId, Spawn } from './rooms/types';
 import { TENDER, type TenderSaved } from './tender';
 
 export interface ExplorerState {
   name: string;
+  /** The cloak's dye; each successor wears a different one from the last. */
+  cloak: CloakId;
   x: number;
   y: number;
   facing: Facing;
@@ -37,12 +40,37 @@ export interface WorldState {
    * force, or the counterweight freed with the tender. Set once, never undone.
    */
   outcome: Outcome;
+  /** Which explorer this is: 1 for the first, one more for each successor. */
+  generation: number;
+  /** Everyone who fell, in order, and what they still hold (src/core/death.ts). */
+  bodies: Body[];
+}
+
+/**
+ * A fallen explorer. Where the body lies is always somewhere a successor
+ * carrying nothing can reach, if it holds anything (src/core/death.ts).
+ */
+export interface Body {
+  id: string;
+  name: string;
+  cloak: CloakId;
+  roomId: RoomId;
+  x: number;
+  y: number;
+  /** What they carried that was theirs alone (the spool, the keepsake). */
+  items: ItemInstance[];
+  /** Searched by a successor: the items went back, and a marker stands here. */
+  looted: boolean;
+  /** Where they fell, for the death card ('on the far bank'). */
+  place: string;
+  /** The water carried the body from where they fell to a bank someone can reach. */
+  washed: boolean;
 }
 
 export type Outcome = 'none' | 'salvage' | 'alliance';
 export const OUTCOMES: readonly Outcome[] = ['none', 'salvage', 'alliance'];
 
-export const FIRST_EXPLORER_NAME = 'Ines';
+export const FIRST_EXPLORER_NAME = FIRST_EXPLORER.name;
 
 export const TENDER_FLAGS = {
   warned: 'tender.warned',
@@ -63,10 +91,22 @@ export const LOOP_FLAGS = {
   endCardSeen: 'endcard.seen',
 } as const;
 
+/** World flags of the far bank, the keepsake and the successor path. */
+export const FAR_FLAGS = {
+  /** The overlook illustration has been shown. */
+  overlookSeen: 'overlook.seen',
+  /** The keepsake's pickup takenFlag (far bank data). */
+  toothTaken: 'taken:farbank.tooth',
+  /** The keepsake was carried to camp and sits on the rigger's bench. */
+  keepsakeHome: 'keepsake.home',
+  /** An explorer fell and the death card has not been dismissed yet. */
+  deathCardDue: 'deathcard.due',
+} as const;
+
 export function createInitialState(): WorldState {
   return {
     roomId: 'camp',
-    explorer: { name: FIRST_EXPLORER_NAME, x: 200, y: 248, facing: 'down', health: 5, maxHealth: 5 },
+    explorer: { name: FIRST_EXPLORER.name, cloak: FIRST_EXPLORER.cloak, x: 200, y: 248, facing: 'down', health: 5, maxHealth: 5 },
     inventory: [],
     equipped: null,
     flags: {},
@@ -74,6 +114,8 @@ export function createInitialState(): WorldState {
     nextUid: 1,
     tender: { health: TENDER.maxHealth },
     outcome: 'none',
+    generation: 1,
+    bodies: [],
   };
 }
 

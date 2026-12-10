@@ -27,4 +27,20 @@ export interface RoomFeature {
   readonly locksExplorer?: boolean;
   /** How far right of the explorer the camera should look. */
   cameraLead?(ex: Vec, viewWidth: number): number;
+  /** Interactables that are not room data (bodies of the fallen), offered now. */
+  interactables?(): readonly Interactable[];
+  /** Draws the explorer itself this frame (riding the tender): RoomScene leaves the sprite where the feature put it. */
+  readonly carriesExplorer?: boolean;
+  /** Stop and tidy up when the room goes away. */
+  dispose?(): void;
+}
+
+/** What the room scene lends its features. */
+export interface SceneHooks {
+  /** A blow along `dir` (the tender's spool, the turning boom): health, feel, and death at zero. */
+  struck(dir: Vec): void;
+  /** Save where the explorer stands now, with whatever else changed (one step). */
+  keepPosition(): void;
+  /** A room point in window (client) pixels, for HTML labels. */
+  toClient(x: number, y: number): Vec;
 }

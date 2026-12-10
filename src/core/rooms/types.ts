@@ -4,7 +4,7 @@ import type { Anchor } from '../spool';
 import type { FactGated } from '../state';
 import type { ConversationId } from '../talk/conversations';
 
-export type RoomId = 'camp' | 'gallery';
+export type RoomId = 'camp' | 'gallery' | 'farbank';
 export type Facing = 'down' | 'up' | 'left' | 'right';
 
 export interface Spawn {
@@ -16,10 +16,16 @@ export interface Spawn {
 }
 
 /**
- * Collision. `water` blocks walking and dodging; `cover` also blocks
- * projectiles later (the pier); `wall` and `prop` only block bodies.
+ * Collision. `water` and `drop` (a gap with nothing below) block walking and
+ * dodging but not a flying spool; `cover` also blocks projectiles (the pier);
+ * `wall` and `prop` only block bodies.
  */
-export type ColliderKind = 'wall' | 'water' | 'cover' | 'prop';
+export type ColliderKind = 'wall' | 'water' | 'drop' | 'cover' | 'prop';
+
+/** A gap: something the explorer cannot walk over, though a spool line can cross it. */
+export function isGapKind(kind: ColliderKind): boolean {
+  return kind === 'water' || kind === 'drop';
+}
 
 export interface Collider extends Rect, FactGated {
   id: string;
@@ -47,16 +53,45 @@ export type AreaKind =
   /** Walkable planking over water (the broken footbridge's stub). */
   | 'deck'
   | 'far-shore'
-  | 'cliff';
+  | 'cliff'
+  /** A walkable ledge between gaps (the far bank). */
+  | 'ledge'
+  /** A gap with nothing below: a dark shaft. */
+  | 'drop'
+  /** The winding hall beyond the overlook's lip: open darkness. */
+  | 'hall';
 
 export interface Area extends Rect {
   id: string;
   kind: AreaKind;
 }
 
-/** Entering a zone emits `zone:<id>` once per entry, while the zone is shown. */
+/**
+ * Entering a zone emits `zone:<id>` once per entry, while the zone is shown.
+ * A zone with `to` is a doorway: walking into it goes to that room's spawn.
+ */
 export interface Zone extends Rect, FactGated {
   id: string;
+  to?: { room: RoomId; spawn: string };
+}
+
+/**
+ * Who can reach a part of a room without carrying anything:
+ *   open   anyone
+ *   road   only across the gallery's slab: while the tender holds it
+ *          (no outcome yet) or for good (alliance); not after salvage
+ *   lift   only carried by the allied tender
+ * A body that could not be reached is washed to `washTo` (src/core/death.ts).
+ */
+export type Reach = 'open' | 'road' | 'lift';
+
+export interface Region extends Rect {
+  id: string;
+  reach: Reach;
+  /** Where the water carries a body from here, if it cannot be reached. */
+  washTo: { room: RoomId; x: number; y?: number };
+  /** How the death card names the place. */
+  place: string;
 }
 
 /**
@@ -114,13 +149,43 @@ export interface InspectInteractable extends InteractableBase {
   setsFlag: string;
 }
 
-/** Something a room feature handles in code (mounting the spool on the winch). */
+/**
+ * Something a room feature handles in code: mounting the spool on the winch,
+ * looking out from the overlook again.
+ */
 export interface ActionInteractable extends InteractableBase {
   kind: 'action';
-  action: 'mount-spool';
+  action: 'mount-spool' | 'overlook';
 }
 
-export type Interactable = PickupInteractable | LiftInteractable | TalkInteractable | InspectInteractable | ActionInteractable;
+/**
+ * The allied tender carries the explorer over a gap: from its station by this
+ * spot, on its own line, to one of its run posts across the gap.
+ */
+export interface CarryInteractable extends InteractableBase {
+  kind: 'carry';
+  /** Which gap (1 to 3), for its line. */
+  gap: number;
+  /** Where the tender stands to take the explorer. */
+  station: Vec;
+  /** The run post its line latches onto (an id in RoomDef.runPosts). */
+  post: string;
+}
+
+/** A fallen explorer's body or marker (never room data; offered by the bodies feature). */
+export interface BodyInteractable extends InteractableBase {
+  kind: 'body';
+  bodyId: string;
+}
+
+export type Interactable =
+  | PickupInteractable
+  | LiftInteractable
+  | TalkInteractable
+  | InspectInteractable
+  | ActionInteractable
+  | CarryInteractable
+  | BodyInteractable;
 
 /** A visible line such as the slack bridge cable. Drawn in code. */
 export interface Cable extends FactGated {
@@ -153,4 +218,8 @@ export interface RoomDef {
    * a prop with the same id that draws it.
    */
   anchors: Anchor[];
+  /** Points only the allied tender's line latches onto (the far bank's run posts). */
+  runPosts?: Anchor[];
+  /** Parts of the room that need more than walking to reach (src/core/death.ts). */
+  regions?: Region[];
 }

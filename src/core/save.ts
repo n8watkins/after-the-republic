@@ -1,3 +1,4 @@
+import { FIRST_EXPLORER, isCloakId } from './identity';
 import { getItemDef } from './items';
 import { isRoomId } from './rooms';
 import { OUTCOMES, type Outcome, type WorldState } from './state';
@@ -10,7 +11,7 @@ import { TENDER } from './tender';
  * saves from a newer build, or that fail validation, are refused and the
  * stored data is left untouched.
  */
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 export const SAVE_KEY = 'after-the-republic.save';
 
 export interface SaveEnvelope {
@@ -39,6 +40,13 @@ export const MIGRATIONS: MigrationTable = {
     if (!isRecord(state)) return state;
     const flags = isRecord(state.flags) ? state.flags : {};
     return { ...state, outcome: flags['tender.defeated'] === true ? 'salvage' : 'none' };
+  },
+  // v4 (step 4): who is exploring and who fell. Every step 3 save is still
+  // its first explorer, in the first explorer's ochre cloak, with no bodies.
+  3: (state) => {
+    if (!isRecord(state)) return state;
+    const explorer = isRecord(state.explorer) ? { cloak: FIRST_EXPLORER.cloak, ...state.explorer } : state.explorer;
+    return { ...state, explorer, generation: 1, bodies: [] };
   },
 };
 
@@ -131,5 +139,33 @@ export function isWorldState(value: unknown): value is WorldState {
   if (!OUTCOMES.includes(value.outcome as Outcome)) return false;
   // The two endings exclude each other: alliance never with a defeated tender.
   if (value.outcome === 'alliance' && (value.flags as Record<string, boolean>)['tender.defeated'] === true) return false;
+
+  if (!isCloakId(e.cloak)) return false;
+  if (!Number.isInteger(value.generation) || (value.generation as number) < 1) return false;
+  if (!Array.isArray(value.bodies)) return false;
+  const bodyIds = new Set<string>();
+  const unique = new Set(
+    (value.inventory as { defId: string }[]).filter((i) => getItemDef(i.defId)?.unique).map((i) => i.defId),
+  );
+  for (const b of value.bodies) {
+    if (!isRecord(b) || typeof b.id !== 'string' || bodyIds.has(b.id)) return false;
+    bodyIds.add(b.id);
+    if (typeof b.name !== 'string' || !isCloakId(b.cloak) || !isRoomId(b.roomId)) return false;
+    if (typeof b.x !== 'number' || !Number.isFinite(b.x) || typeof b.y !== 'number' || !Number.isFinite(b.y)) return false;
+    if (typeof b.looted !== 'boolean' || typeof b.washed !== 'boolean' || typeof b.place !== 'string') return false;
+    if (!Array.isArray(b.items)) return false;
+    for (const item of b.items) {
+      if (!isRecord(item) || typeof item.uid !== 'string' || typeof item.defId !== 'string') return false;
+      const def = getItemDef(item.defId);
+      if (!def || uids.has(item.uid)) return false;
+      uids.add(item.uid);
+      // A unique item exists once: in the inventory or on one body, never both.
+      if (def.unique) {
+        if (unique.has(item.defId)) return false;
+        unique.add(item.defId);
+      }
+    }
+    if (b.looted && b.items.length > 0) return false;
+  }
   return true;
 }

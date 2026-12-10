@@ -1,6 +1,6 @@
 import { FOOT, footBox } from './explorer';
 import { rectsOverlap, subtractRect, type Rect, type Vec } from './geometry';
-import type { Collider } from './rooms/types';
+import { isGapKind, type Collider } from './rooms/types';
 
 /**
  * What the explorer's feet collide with: the room's colliders, with a held
@@ -16,9 +16,15 @@ export function walkSolids(colliders: readonly Collider[], slab: Rect | null, ex
   return out;
 }
 
-/** What stops a flying spool: walls, cover and props, but not water or the anchors it latches onto. */
+/** What stops a flying spool: walls, cover and props, but not gaps (water, drops) or the anchors it latches onto. */
 export function spoolBlockers(colliders: readonly Collider[], anchorIds: readonly string[], extra: readonly Rect[] = []): Rect[] {
-  return [...colliders.filter((c) => c.kind !== 'water' && !anchorIds.includes(c.id)), ...extra];
+  return [...colliders.filter((c) => !isGapKind(c.kind) && !anchorIds.includes(c.id)), ...extra];
+}
+
+/** The gap (water or drop) the explorer's feet are over, if any. */
+export function gapUnder(pos: Vec, colliders: readonly Collider[]): Collider | null {
+  const box = footBox(pos.x, pos.y);
+  return colliders.find((c) => isGapKind(c.kind) && rectsOverlap(box, c)) ?? null;
 }
 
 /** The water collider the explorer's feet are over, if any. */

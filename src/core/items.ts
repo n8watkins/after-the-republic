@@ -34,6 +34,15 @@ export const ITEMS = {
     unique: true,
     help: 'Right click to fire it at a marked anchor.',
   },
+  /** The keepsake: the worn tooth the fresh one replaced, left on the overlook ledge. */
+  tooth: {
+    id: 'tooth',
+    name: 'Worn gear tooth',
+    kind: 'keepsake',
+    art: 'item.tooth',
+    unique: true,
+    help: 'The one the new tooth replaced. Worth showing the rigger.',
+  },
 } as const satisfies Record<string, ItemDef>;
 
 export type ItemId = keyof typeof ITEMS;

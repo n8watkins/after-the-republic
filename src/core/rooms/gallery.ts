@@ -19,7 +19,10 @@ export const gallery: RoomDef = {
   height: 544,
   backdrop: 'room.gallery.backdrop',
   mood: 'deep',
-  spawns: [{ id: 'from-lift', x: 112, y: 392, facing: 'right' }],
+  spawns: [
+    { id: 'from-lift', x: 112, y: 392, facing: 'right' },
+    { id: 'from-far-door', x: 832, y: 132, facing: 'down' },
+  ],
   areas: [
     { id: 'near-bank', kind: 'floor', x: 32, y: 96, w: 608, h: 416 },
     { id: 'alcove', kind: 'alcove', x: 256, y: 32, w: 96, h: 64 },
@@ -53,7 +56,25 @@ export const gallery: RoomDef = {
     { id: 'near-anchor-north', kind: 'prop', x: 599, y: 134, w: 10, h: 6 },
     { id: 'near-anchor-south', kind: 'prop', x: 599, y: 446, w: 10, h: 6 },
   ],
-  zones: [{ id: 'gallery.water-edge', x: 560, y: 96, w: 80, h: 416 }],
+  zones: [
+    { id: 'gallery.water-edge', x: 560, y: 96, w: 80, h: 416 },
+    // The dark doorway on the far bank: through to the far bank's ledges.
+    { id: 'gallery.far-door', x: 812, y: 96, w: 40, h: 14, to: { room: 'farbank', spawn: 'from-gallery' } },
+  ],
+  // The far bank is reached only across the slab: while the tender holds it,
+  // or for good after the alliance. After the salvage only the spool crosses.
+  regions: [
+    {
+      id: 'far-bank',
+      reach: 'road',
+      x: 736,
+      y: 96,
+      w: 192,
+      h: 416,
+      washTo: { room: 'gallery', x: 622 },
+      place: 'on the far bank',
+    },
+  ],
   props: [
     { id: 'lift', art: 'prop.lift', x: 112, y: 496, layer: 'floor' },
     { id: 'pier', art: 'prop.pier', x: 448, y: 336, layer: 'standing' },
