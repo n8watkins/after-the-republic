@@ -16,11 +16,14 @@ import { getItemDef } from '../core/items';
 import { PALETTE, SHADES, hexToInt } from '../core/palette';
 import { getRoom, getSpawn } from '../core/rooms';
 import type { Cable, Interactable, LiftInteractable, RoomDef } from '../core/rooms/types';
-import { hasItem, isShown, placeExplorer, takePickup } from '../core/state';
+import { hasItem, isGated, isShown, placeExplorer, takePickup } from '../core/state';
 import type { GameSession } from '../game/session';
+import { CampWorks } from './CampWorks';
+import type { RoomFeature } from './feature';
 import { FEEL, Feel } from './feel';
 import { PlayerSpool } from './PlayerSpool';
 import { TenderEncounter } from './TenderEncounter';
+import { drawCable } from './views/cables';
 
 const DEPTH = {
   backdrop: -10000,
@@ -33,12 +36,15 @@ const DEPTH = {
 const FADE_MS = 280;
 /** How long a right click waits for the spool to be back in hand. */
 const SPOOL_BUFFER_MS = 260;
+/** While a conversation is open, the explorer sits this far above the middle of the view (fraction of its height). */
+const TALK_CAMERA_SHIFT = 0.17;
 
 type Keys = Record<'W' | 'A' | 'S' | 'D' | 'UP' | 'DOWN' | 'LEFT' | 'RIGHT' | 'SPACE' | 'E', Phaser.Input.Keyboard.Key>;
 
 /**
  * One scene draws whichever room the world state says the explorer is in.
- * Rules live in src/core; this class wires input, sprites and camera to them.
+ * Rules live in src/core; room features (the tender, the bridge works) live
+ * in their own modules; this class wires input, sprites and camera to them.
  */
 export class RoomScene extends Phaser.Scene {
   private room!: RoomDef;
@@ -54,6 +60,8 @@ export class RoomScene extends Phaser.Scene {
   private cables: { def: Cable; gfx: Phaser.GameObjects.Graphics }[] = [];
   private readonly insideZones = new Set<string>();
   private nearest: Interactable | null = null;
+  /** Room colliders present now (some come and go with world flags). */
+  private colliders: Rect[] = [];
   /**
    * Presses are queued from key and pointer events, not polled: a tap shorter
    * than one frame still counts (Phaser's JustDown loses those).
@@ -64,9 +72,11 @@ export class RoomScene extends Phaser.Scene {
   private spoolQueuedMs = 0;
   private feel!: Feel;
   private encounter: TenderEncounter | null = null;
+  private features: RoomFeature[] = [];
   private playerSpool!: PlayerSpool;
   private lastDodgeCount = 0;
   private cameraLead = 0;
+  private cameraLift = 0;
   private elapsed = 0;
   private cleanups: (() => void)[] = [];
 
@@ -88,13 +98,16 @@ export class RoomScene extends Phaser.Scene {
     this.interactQueued = false;
     this.spoolQueuedMs = 0;
     this.cameraLead = 0;
+    this.cameraLift = 0;
     this.elapsed = 0;
     this.session.transitioning = false;
+    this.session.hud.setCue(null);
 
     this.add.image(0, 0, this.room.backdrop).setOrigin(0).setDepth(DEPTH.backdrop);
     this.createWater();
     this.createProps();
     this.createCables();
+    this.refreshColliders();
 
     this.sim = createExplorerSim(state.explorer.x, state.explorer.y, state.explorer.facing);
     this.lastDodgeCount = 0;
@@ -103,8 +116,11 @@ export class RoomScene extends Phaser.Scene {
     this.encounter = this.room.areas.some((a) => a.kind === 'tender-bay')
       ? new TenderEncounter(this, this.session, this.room, this.feel, (dir) => this.struck(dir))
       : null;
+    const works = this.room.id === 'camp' ? new CampWorks(this, this.session) : null;
+    this.features = [this.encounter, works].filter((f): f is NonNullable<typeof f> => f !== null);
     this.playerSpool = new PlayerSpool(this, this.session, this.sim, this.room.anchors);
     this.session.tender = this.encounter?.sim ?? null;
+    this.session.works = works;
     this.session.grapple = this.playerSpool.grapple;
     this.shadow = this.add.image(0, 0, 'shadow').setDepth(DEPTH.shadows);
     this.explorer = this.sprite(0, 0, 'explorer');
@@ -125,15 +141,16 @@ export class RoomScene extends Phaser.Scene {
     const offState = this.session.store.subscribe(() => this.refreshFlags());
     const offPause = this.session.onPause((paused) => this.onPause(paused));
     const offNew = this.session.onNewGame(() => this.scene.restart());
-    this.cleanups = [offState, offPause, offNew];
+    this.cleanups = [offState, offPause, offNew, ...(works ? [works.dispose] : []), ...(this.encounter ? [this.encounter.dispose] : [])];
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       for (const c of this.cleanups) c();
       this.cleanups = [];
+      this.session.works = null;
       this.scale.off(Phaser.Scale.Events.RESIZE, this.onResize, this);
     });
-    // A restart while paused (new game from the menu) stays paused until resumed.
+    // A restart while the world is stopped (new game from the menu) stays stopped until resumed.
     this.events.once(Phaser.Scenes.Events.CREATE, () => {
-      if (this.session.paused) this.sys.pause();
+      if (this.session.halted) this.sys.pause();
     });
   }
 
@@ -141,16 +158,29 @@ export class RoomScene extends Phaser.Scene {
     const dt = Math.min(delta, 50);
     this.elapsed += dt;
     this.session.tick(dt);
+    const talking = this.session.talk.open;
 
-    // Hit stop: the action freezes for a few frames; presses stay queued.
-    if (this.feel.frozen(dt)) {
-      this.encounter?.hold();
+    // Hit stop, or a conversation: the action holds; the room keeps breathing.
+    if (talking || this.feel.frozen(dt)) {
+      for (const f of this.features) f.hold();
       this.playerSpool.draw(this.sim);
       this.syncExplorerSprites();
+      if (talking) {
+        this.sim.moving = false;
+        this.attackQueued = false;
+        this.dodgeQueued = false;
+        this.interactQueued = false;
+        this.spoolQueuedMs = 0;
+        this.animateWorld(dt);
+        this.updateCamera(dt);
+      }
       return;
     }
 
     if (!this.session.transitioning) {
+      // A short scene (the bridge hauled in) holds the explorer still.
+      const locked = this.features.some((f) => f.locksExplorer);
+      if (locked) this.attackQueued = this.dodgeQueued = this.interactQueued = false;
       const pointer = this.input.activePointer;
       pointer.updateWorldPoint(this.cameras.main);
       const aim = { x: pointer.worldX, y: pointer.worldY };
@@ -161,8 +191,8 @@ export class RoomScene extends Phaser.Scene {
       stepExplorer(
         this.sim,
         {
-          moveX: (k.D.isDown || k.RIGHT.isDown ? 1 : 0) - (k.A.isDown || k.LEFT.isDown ? 1 : 0),
-          moveY: (k.S.isDown || k.DOWN.isDown ? 1 : 0) - (k.W.isDown || k.UP.isDown ? 1 : 0),
+          moveX: locked ? 0 : (k.D.isDown || k.RIGHT.isDown ? 1 : 0) - (k.A.isDown || k.LEFT.isDown ? 1 : 0),
+          moveY: locked ? 0 : (k.S.isDown || k.DOWN.isDown ? 1 : 0) - (k.W.isDown || k.UP.isDown ? 1 : 0),
           aim,
           dodge: this.dodgeQueued,
           attack: this.attackQueued,
@@ -176,33 +206,41 @@ export class RoomScene extends Phaser.Scene {
       const blockers = this.encounter?.blockers() ?? [];
       // A right click is buffered briefly, so one pressed while the spool is
       // still winding back fires as soon as it is in hand.
-      if (this.spoolQueuedMs > 0 && carrying && !reeling && !this.sim.dodge && !this.sim.knockback) {
+      if (this.spoolQueuedMs > 0 && carrying && !locked && !reeling && !this.sim.dodge && !this.sim.knockback) {
         if (this.playerSpool.fire(this.sim, aim, blockers)) this.spoolQueuedMs = 0;
       }
       this.spoolQueuedMs = Math.max(0, this.spoolQueuedMs - dt);
       this.attackQueued = false;
       this.dodgeQueued = false;
       this.playerSpool.update(dt, this.sim, solids);
-      this.playerSpool.aimAt(this.sim, aim, blockers, carrying);
-      this.encounter?.update(dt, this.sim, this.playerSpool.locks);
+      this.playerSpool.aimAt(this.sim, aim, blockers, carrying && !locked);
+      for (const f of this.features) f.update(dt, this.sim, this.playerSpool.locks);
       if (this.sim.moving || this.sim.dodge) this.session.hud.hideHint();
       this.checkZones();
-      this.updateNearest();
+      this.updateNearest(locked);
       if (this.interactQueued && this.nearest) this.interact(this.nearest);
     }
     this.interactQueued = false;
 
     this.syncExplorerSprites();
     this.animateWorld(dt);
-    // Ease the camera toward the tender's work when it is worth watching.
+    this.updateCamera(dt);
+  }
+
+  private updateCamera(dt: number): void {
     const cam = this.cameras.main;
-    const lead = this.encounter?.cameraLead(this.sim, cam.width) ?? 0;
-    this.cameraLead += (lead - this.cameraLead) * Math.min(1, dt * 0.004);
-    cam.setFollowOffset(-Math.round(this.cameraLead), BODY_CENTER_Y);
+    // Ease toward the tender's work when it is worth watching, and up out of
+    // the conversation panel's way while one is open.
+    const lead = Math.max(0, ...this.features.map((f) => f.cameraLead?.(this.sim, cam.width) ?? 0));
+    const lift = this.session.talk.open ? Math.round(cam.height * TALK_CAMERA_SHIFT) : 0;
+    const k = Math.min(1, dt * 0.004);
+    this.cameraLead += (lead - this.cameraLead) * k;
+    this.cameraLift += (lift - this.cameraLift) * Math.min(1, dt * 0.008);
+    cam.setFollowOffset(-Math.round(this.cameraLead), BODY_CENTER_Y - Math.round(this.cameraLift));
   }
 
   private solids(): Rect[] {
-    return this.encounter?.solids() ?? this.room.colliders;
+    return this.encounter?.solids() ?? this.colliders;
   }
 
   /** The tender's spool struck the explorer. */
@@ -327,8 +365,9 @@ export class RoomScene extends Phaser.Scene {
   // ---- per-frame ----
 
   private checkZones(): void {
+    const state = this.session.store.get();
     for (const z of this.room.zones) {
-      const inside = pointInRect(this.sim, z);
+      const inside = isShown(state, z) && pointInRect(this.sim, z);
       if (inside && !this.insideZones.has(z.id)) {
         this.insideZones.add(z.id);
         this.session.emit(`zone:${z.id}`);
@@ -338,36 +377,52 @@ export class RoomScene extends Phaser.Scene {
     }
   }
 
-  private updateNearest(): void {
+  private promptFor(i: Interactable): string | null {
+    for (const f of this.features) {
+      const p = f.promptFor?.(i);
+      if (p !== undefined) return p;
+    }
+    return i.prompt;
+  }
+
+  private updateNearest(locked: boolean): void {
     const state = this.session.store.get();
     let best: Interactable | null = null;
+    let bestPrompt: string | null = null;
     let bestDist = Infinity;
-    for (const i of this.room.interactables) {
+    for (const i of locked ? [] : this.room.interactables) {
       if (!isShown(state, i)) continue;
       const d = Math.hypot(i.x - this.sim.x, i.y - this.sim.y);
-      if (d <= i.radius && d < bestDist) {
-        best = i;
-        bestDist = d;
-      }
+      if (d > i.radius || d >= bestDist) continue;
+      const prompt = this.promptFor(i);
+      if (prompt === null) continue;
+      best = i;
+      bestPrompt = prompt;
+      bestDist = d;
     }
     this.nearest = best;
-    const prompt = best ? best.prompt : null;
-    if (prompt !== this.session.prompt) {
-      this.session.prompt = prompt;
-      this.session.hud.setPrompt(prompt);
+    if (bestPrompt !== this.session.prompt) {
+      this.session.prompt = bestPrompt;
+      this.session.hud.setPrompt(bestPrompt);
     }
   }
 
+  /** Remember where the explorer stands, for a save made with this change. */
+  private keepPosition(): void {
+    this.session.store.update((s) => {
+      s.explorer.x = this.sim.x;
+      s.explorer.y = this.sim.y;
+      s.explorer.facing = this.sim.facing;
+    });
+  }
+
   private interact(target: Interactable): void {
+    for (const f of this.features) if (f.interact?.(target, this.sim)) return;
     switch (target.kind) {
       case 'pickup': {
         const taken = this.session.store.update((s) => takePickup(s, target));
         if (taken) {
-          this.session.store.update((s) => {
-            s.explorer.x = this.sim.x;
-            s.explorer.y = this.sim.y;
-            s.explorer.facing = this.sim.facing;
-          });
+          this.keepPosition();
           this.session.save();
           this.session.sfx.play('pickup');
           // Its name, for the first time, and how to use it.
@@ -377,10 +432,19 @@ export class RoomScene extends Phaser.Scene {
         break;
       }
       case 'talk':
-        this.session.emit(`interact:${target.id}`);
+        this.session.talk.start(target.conversation);
+        break;
+      case 'inspect':
+        // What was seen stays known: saved at once, before the note opens.
+        this.session.store.update((s) => (s.flags[target.setsFlag] = true));
+        this.keepPosition();
+        this.session.save();
+        this.session.talk.start(target.conversation);
         break;
       case 'lift':
         this.ride(target);
+        break;
+      case 'action':
         break;
     }
   }
@@ -399,10 +463,16 @@ export class RoomScene extends Phaser.Scene {
     });
   }
 
+  private refreshColliders(): void {
+    const state = this.session.store.get();
+    this.colliders = this.room.colliders.filter((c) => isShown(state, c));
+  }
+
   private refreshFlags(): void {
     const state = this.session.store.get();
+    this.refreshColliders();
     for (const p of this.room.props) {
-      if (!p.hiddenWhenFlag && !p.shownWhenFlag) continue;
+      if (!isGated(p)) continue;
       const shown = isShown(state, p);
       this.props.get(p.id)?.setVisible(shown);
       this.propShadows.get(p.id)?.setVisible(shown);
@@ -478,22 +548,10 @@ export class RoomScene extends Phaser.Scene {
       if (!p.animate) continue;
       this.props.get(p.id)?.setFrame(Math.floor(t / 1.4) % 2);
     }
-    for (const { def, gfx } of this.cables) this.drawCable(def, gfx, t);
-  }
-
-  /** A sagging line drawn as whole pixels, swaying slowly when slack. */
-  private drawCable(def: Cable, gfx: Phaser.GameObjects.Graphics, t: number): void {
-    gfx.clear();
-    const dx = def.to.x - def.from.x;
-    const sway = def.sway * Math.sin(t * 1.7);
-    const steps = Math.max(1, Math.abs(Math.round(dx)));
-    for (let i = 0; i <= steps; i += 1) {
-      const u = i / steps;
-      const x = Math.round(def.from.x + dx * u);
-      const bow = 4 * u * (1 - u);
-      const y = Math.round(def.from.y + (def.to.y - def.from.y) * u + (def.sag + sway) * bow);
-      gfx.fillStyle(hexToInt(PALETTE.ink), 1).fillRect(x, y, 1, 2);
-      gfx.fillStyle(hexToInt(SHADES.porcelainShade), 1).fillRect(x, y - 1, 1, 1);
+    const state = this.session.store.get();
+    for (const { def, gfx } of this.cables) {
+      gfx.clear();
+      if (isShown(state, def)) drawCable(gfx, def.from, def.to, { sag: def.sag + def.sway * Math.sin(t * 1.7) });
     }
   }
 }

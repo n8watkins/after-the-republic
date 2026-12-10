@@ -29,9 +29,15 @@ export function gallerySave(overrides: Record<string, unknown> = {}): Record<str
   };
 }
 
-/** Boot from a prepared save. Only the first load is seeded, so reloads read the game's own save. */
+/**
+ * Boot from a prepared save. Only the first load is seeded, so reloads read
+ * the game's own save. Without an outcome, one is derived as the game would:
+ * salvage if the tender is defeated, otherwise none.
+ */
 export async function bootWithSave(page: Page, state: Record<string, unknown>): Promise<void> {
-  const raw = JSON.stringify({ version: 2, savedAt: '2026-12-10T00:00:00.000Z', state });
+  const flags = (state.flags ?? {}) as Record<string, boolean>;
+  const full = { outcome: flags['tender.defeated'] ? 'salvage' : 'none', ...state };
+  const raw = JSON.stringify({ version: 3, savedAt: '2026-12-10T00:00:00.000Z', state: full });
   await page.addInitScript((save) => {
     if (sessionStorage.getItem('atr-seeded')) return;
     localStorage.setItem('after-the-republic.save', save);

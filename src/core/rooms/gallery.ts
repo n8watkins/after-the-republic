@@ -113,9 +113,9 @@ export const gallery: RoomDef = {
       // During the slack interval the same spot offers "Pull the pin".
       id: 'gallery.pin',
       kind: 'inspect',
-      x: 334,
-      y: 92,
-      radius: 22,
+      x: 332,
+      y: 104,
+      radius: 24,
       prompt: 'Inspect the pin',
       conversation: 'note.pin',
       setsFlag: 'inspected:counterweight',
