@@ -214,7 +214,7 @@ test('defeat drops the spool; it is named on pickup and survives a reload once',
   await snap(page, 'drop');
   await pressInteract(page, 'Pick it up');
   await expect(page.locator('.found-name')).toHaveText('Magnetic spool');
-  await expect(page.locator('.found')).toBeVisible();
+  await expect(page.locator('.found')).toHaveCSS('opacity', '1');
   await expect(page.locator('.carrying')).toHaveText('Pry bar, Magnetic spool');
   await snap(page, 'pickup');
   await expect.poll(() => page.evaluate(() => window.__atr?.prompt())).toBeNull();

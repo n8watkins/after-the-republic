@@ -160,7 +160,8 @@ kbd {
 
 .room-title {
   position: absolute;
-  top: calc(var(--hud-gap) * 1.4);
+  /* Below the controls hint, which reaches past the middle on narrow windows. */
+  top: calc(var(--hud-gap) + 2.6em);
   left: 50%;
   transform: translateX(-50%);
   padding: 0.2em 0.9em;

@@ -60,6 +60,17 @@ for (const [w, h] of SIZES) {
     await walkTo(page, 496, 444);
     await pressInteract(page, 'Ride the lift down');
     await waitForRoom(page, 'gallery');
+    // The room title and the controls hint never overlap.
+    const title = await page.locator('.room-title').boundingBox();
+    const hint = await page.locator('.hint').boundingBox();
+    if (title && hint) {
+      const apart =
+        title.x + title.width <= hint.x ||
+        hint.x + hint.width <= title.x ||
+        title.y + title.height <= hint.y ||
+        hint.y + hint.height <= title.y;
+      expect(apart, `title ${JSON.stringify(title)} hint ${JSON.stringify(hint)}`).toBe(true);
+    }
     await walkTo(page, 112, 300);
     await walkTo(page, 520, 300);
     await checkTextInside(page, w, h);
