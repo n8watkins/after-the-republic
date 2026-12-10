@@ -8,6 +8,8 @@ export interface ItemDef {
   art: ArtId;
   /** At most one instance may exist in the world (pry bar, spool). */
   unique: boolean;
+  /** Shown with the item's name when it is first picked up. */
+  help?: string;
 }
 
 /** One specific item the explorer carries. Saved in world state. */
@@ -23,6 +25,14 @@ export const ITEMS = {
     kind: 'weapon',
     art: 'item.pry-bar',
     unique: true,
+  },
+  spool: {
+    id: 'spool',
+    name: 'Magnetic spool',
+    kind: 'tool',
+    art: 'item.spool',
+    unique: true,
+    help: 'Right click to fire it at a marked anchor.',
   },
 } as const satisfies Record<string, ItemDef>;
 

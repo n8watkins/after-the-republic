@@ -28,6 +28,11 @@ export class VoiceAudio {
     if (this.ctx.state === 'suspended') void this.ctx.resume();
   }
 
+  /** The shared audio context, once a gesture has unlocked it (effects use it too). */
+  get context(): AudioContext | null {
+    return this.ctx;
+  }
+
   play(line: VoiceLine): void {
     this.stop();
     const record: ToneRecord = { lineId: line.id, speaker: line.speaker, kind: line.audio ? 'clip' : 'tone', at: performance.now() };

@@ -72,15 +72,35 @@ function tenderBay(c: PixelCanvas, a: Area, rnd: () => number): void {
     const y = a.y + 10 + rnd() * (a.h - 20);
     c.line(x, y, x + 6 + rnd() * 8, y + (rnd() - 0.5) * 4, P.seaGlass, 0.22);
   }
+  // A dark docking recess behind and under the tender, so its pale shell
+  // plates never merge with the floor (ART_DIRECTION.md, Ceramic Depths).
+  const rx = a.x + 18;
+  const ry = a.y + 10;
+  const rw = a.w - 30;
+  const rh = a.h - 26;
+  c.rect(rx + 2, ry, rw - 4, rh, S.abyss);
+  c.rect(rx, ry + 2, rw, rh - 4, S.abyss);
+  // The far inner wall, lit faintly, with iron ribs.
+  c.rect(rx + 2, ry, rw - 4, 9, S.iron);
+  c.hline(rx + 2, rx + rw - 3, ry, S.ironLift);
+  for (let x = rx + 8; x < rx + rw - 4; x += 12) c.vline(x, ry + 1, ry + 8, S.inkLift);
+  c.rect(rx + 2, ry + 9, rw - 4, 2, S.inkDeep);
+  // Near lip catches the light.
+  c.hline(rx + 2, rx + rw - 3, ry + rh, S.porcelainShade);
+  c.hline(rx + 2, rx + rw - 3, ry + rh + 1, S.slateDeep);
   // Polished contact points where its feet always stand.
   for (const [fx, fy] of [
-    [0.3, 0.25],
-    [0.3, 0.75],
-    [0.6, 0.2],
-    [0.6, 0.8],
+    [0.22, 0.62],
+    [0.42, 0.72],
+    [0.62, 0.72],
+    [0.8, 0.62],
   ] as const) {
-    c.ellipse(a.x + a.w * fx, a.y + a.h * fy, 5, 3, S.slateLift, 0.5);
+    c.ellipse(rx + rw * fx, ry + rh * fy, 5, 2, S.inkLift, 0.9);
   }
+  // Cable groove from the recess out to the water.
+  const gy = ry + Math.round(rh * 0.55);
+  c.hline(rx + rw, a.x + a.w + 16, gy, S.inkDeep);
+  c.hline(rx + rw, a.x + a.w + 16, gy + 1, S.slateLift, 0.5);
 }
 
 /**

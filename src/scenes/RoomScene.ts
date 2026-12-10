@@ -6,16 +6,21 @@ import {
   MOVE,
   attackArc,
   createExplorerSim,
+  hurtExplorer,
   isInvulnerable,
   stepExplorer,
   type ExplorerSim,
 } from '../core/explorer';
-import { pointInRect } from '../core/geometry';
+import { pointInRect, type Rect, type Vec } from '../core/geometry';
+import { getItemDef } from '../core/items';
 import { PALETTE, SHADES, hexToInt } from '../core/palette';
 import { getRoom, getSpawn } from '../core/rooms';
 import type { Cable, Interactable, LiftInteractable, RoomDef } from '../core/rooms/types';
-import { hasFlag, placeExplorer, takePickup } from '../core/state';
+import { hasItem, isShown, placeExplorer, takePickup } from '../core/state';
 import type { GameSession } from '../game/session';
+import { FEEL, Feel } from './feel';
+import { PlayerSpool } from './PlayerSpool';
+import { TenderEncounter } from './TenderEncounter';
 
 const DEPTH = {
   backdrop: -10000,
@@ -42,6 +47,7 @@ export class RoomScene extends Phaser.Scene {
   private bar!: Phaser.GameObjects.Image;
   private keys!: Keys;
   private readonly props = new Map<string, Phaser.GameObjects.Sprite>();
+  private readonly propShadows = new Map<string, Phaser.GameObjects.Image>();
   private shimmers: Phaser.GameObjects.TileSprite[] = [];
   private cables: { def: Cable; gfx: Phaser.GameObjects.Graphics }[] = [];
   private readonly insideZones = new Set<string>();
@@ -53,6 +59,10 @@ export class RoomScene extends Phaser.Scene {
   private attackQueued = false;
   private dodgeQueued = false;
   private interactQueued = false;
+  private spoolQueued = false;
+  private feel!: Feel;
+  private encounter: TenderEncounter | null = null;
+  private playerSpool!: PlayerSpool;
   private lastDodgeCount = 0;
   private elapsed = 0;
   private cleanups: (() => void)[] = [];
@@ -65,6 +75,7 @@ export class RoomScene extends Phaser.Scene {
     const state = this.session.store.get();
     this.room = getRoom(state.roomId);
     this.props.clear();
+    this.propShadows.clear();
     this.shimmers = [];
     this.cables = [];
     this.insideZones.clear();
@@ -72,6 +83,7 @@ export class RoomScene extends Phaser.Scene {
     this.attackQueued = false;
     this.dodgeQueued = false;
     this.interactQueued = false;
+    this.spoolQueued = false;
     this.elapsed = 0;
     this.session.transitioning = false;
 
@@ -83,6 +95,13 @@ export class RoomScene extends Phaser.Scene {
     this.sim = createExplorerSim(state.explorer.x, state.explorer.y, state.explorer.facing);
     this.lastDodgeCount = 0;
     this.session.explorer = this.sim;
+    this.feel = new Feel(this);
+    this.encounter = this.room.areas.some((a) => a.kind === 'tender-bay')
+      ? new TenderEncounter(this, this.session, this.room, this.feel, (dir) => this.struck(dir))
+      : null;
+    this.playerSpool = new PlayerSpool(this, this.session, this.sim, this.room.anchors);
+    this.session.tender = this.encounter?.sim ?? null;
+    this.session.grapple = this.playerSpool.grapple;
     this.shadow = this.add.image(0, 0, 'shadow').setDepth(DEPTH.shadows);
     this.explorer = this.sprite(0, 0, 'explorer');
     this.swing = this.add.image(0, 0, 'fx.swing').setVisible(false);
@@ -119,26 +138,47 @@ export class RoomScene extends Phaser.Scene {
     this.elapsed += dt;
     this.session.tick(dt);
 
+    // Hit stop: the action freezes for a few frames; presses stay queued.
+    if (this.feel.frozen(dt)) {
+      this.encounter?.hold();
+      this.playerSpool.draw(this.sim);
+      this.syncExplorerSprites();
+      return;
+    }
+
     if (!this.session.transitioning) {
       const pointer = this.input.activePointer;
       pointer.updateWorldPoint(this.cameras.main);
+      const aim = { x: pointer.worldX, y: pointer.worldY };
       const state = this.session.store.get();
       const k = this.keys;
+      const solids = this.solids();
+      const reeling = this.playerSpool.locks;
       stepExplorer(
         this.sim,
         {
           moveX: (k.D.isDown || k.RIGHT.isDown ? 1 : 0) - (k.A.isDown || k.LEFT.isDown ? 1 : 0),
           moveY: (k.S.isDown || k.DOWN.isDown ? 1 : 0) - (k.W.isDown || k.UP.isDown ? 1 : 0),
-          aim: { x: pointer.worldX, y: pointer.worldY },
+          aim,
           dodge: this.dodgeQueued,
           attack: this.attackQueued,
           canAttack: state.equipped !== null,
+          locked: reeling,
         },
         dt,
-        this.room.colliders,
+        solids,
       );
+      const carrying = hasItem(state, 'spool');
+      const blockers = this.encounter?.blockers() ?? [];
+      if (this.spoolQueued && carrying && !reeling && !this.sim.dodge && !this.sim.knockback) {
+        this.playerSpool.fire(this.sim, aim, blockers);
+      }
       this.attackQueued = false;
       this.dodgeQueued = false;
+      this.spoolQueued = false;
+      this.playerSpool.update(dt, this.sim, solids);
+      this.playerSpool.aimAt(this.sim, aim, blockers, carrying);
+      this.encounter?.update(dt, this.sim, this.playerSpool.locks);
       if (this.sim.moving || this.sim.dodge) this.session.hud.hideHint();
       this.checkZones();
       this.updateNearest();
@@ -148,6 +188,44 @@ export class RoomScene extends Phaser.Scene {
 
     this.syncExplorerSprites();
     this.animateWorld(dt);
+  }
+
+  private solids(): Rect[] {
+    return this.encounter?.solids() ?? this.room.colliders;
+  }
+
+  /** The tender's spool struck the explorer. */
+  private struck(dir: Vec): void {
+    if (!hurtExplorer(this.sim, dir)) return;
+    this.session.store.update((s) => {
+      s.explorer.health = Math.max(0, s.explorer.health - 1);
+    });
+    this.session.sfx.play('hurt');
+    this.feel.hitStop(FEEL.hurtStopMs);
+    this.feel.shake(FEEL.hurtShake);
+    this.feel.flash([this.explorer], hexToInt(PALETTE.coral), 110);
+    if (this.session.store.get().explorer.health <= 0) this.explorerDown();
+    else this.session.save();
+  }
+
+  /**
+   * STEP 4 HOOK: real death and successors (a body left behind, a new named
+   * explorer at camp) replace this. For now the explorer fades out and is put
+   * back at the gallery lift with full health, and the tender calms down.
+   */
+  private explorerDown(): void {
+    this.session.transitioning = true;
+    this.encounter?.calm();
+    const cam = this.cameras.main;
+    cam.fadeOut(FADE_MS * 3, 22, 36, 43);
+    cam.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
+      this.session.store.update((s) => {
+        s.explorer.health = s.explorer.maxHealth;
+        placeExplorer(s, 'gallery', getSpawn(getRoom('gallery'), 'from-lift'));
+      });
+      this.session.save();
+      this.scene.restart();
+    });
   }
 
   // ---- setup ----
@@ -174,8 +252,8 @@ export class RoomScene extends Phaser.Scene {
       const s = this.sprite(p.x, p.y, p.art);
       s.setDepth(p.layer === 'floor' ? DEPTH.floorProps + p.y : p.y);
       if (p.flipX) s.setFlipX(true);
-      if (p.hiddenWhenFlag) s.setVisible(!hasFlag(state, p.hiddenWhenFlag));
-      if (p.shadow) this.add.image(p.x, p.y - 1, 'shadow').setDepth(DEPTH.shadows);
+      s.setVisible(isShown(state, p));
+      if (p.shadow) this.propShadows.set(p.id, this.add.image(p.x, p.y - 1, 'shadow').setDepth(DEPTH.shadows).setVisible(s.visible));
       this.props.set(p.id, s);
     }
   }
@@ -196,6 +274,7 @@ export class RoomScene extends Phaser.Scene {
     this.input.mouse?.disableContextMenu();
     this.input.on(Phaser.Input.Events.POINTER_DOWN, (p: Phaser.Input.Pointer) => {
       if (p.leftButtonDown()) this.attackQueued = true;
+      if (p.rightButtonDown()) this.spoolQueued = true;
     });
   }
 
@@ -253,7 +332,7 @@ export class RoomScene extends Phaser.Scene {
     let best: Interactable | null = null;
     let bestDist = Infinity;
     for (const i of this.room.interactables) {
-      if (i.hiddenWhenFlag && hasFlag(state, i.hiddenWhenFlag)) continue;
+      if (!isShown(state, i)) continue;
       const d = Math.hypot(i.x - this.sim.x, i.y - this.sim.y);
       if (d <= i.radius && d < bestDist) {
         best = i;
@@ -279,6 +358,10 @@ export class RoomScene extends Phaser.Scene {
             s.explorer.facing = this.sim.facing;
           });
           this.session.save();
+          this.session.sfx.play('pickup');
+          // Its name, for the first time, and how to use it.
+          const def = getItemDef(taken.defId);
+          if (def?.help) this.session.hud.showFound(def.name, def.help);
         }
         break;
       }
@@ -308,8 +391,10 @@ export class RoomScene extends Phaser.Scene {
   private refreshFlags(): void {
     const state = this.session.store.get();
     for (const p of this.room.props) {
-      if (!p.hiddenWhenFlag) continue;
-      this.props.get(p.id)?.setVisible(!hasFlag(state, p.hiddenWhenFlag));
+      if (!p.hiddenWhenFlag && !p.shownWhenFlag) continue;
+      const shown = isShown(state, p);
+      this.props.get(p.id)?.setVisible(shown);
+      this.propShadows.get(p.id)?.setVisible(shown);
     }
   }
 
@@ -331,7 +416,9 @@ export class RoomScene extends Phaser.Scene {
       this.explorer.setFlipX(sim.facing === 'left');
     }
     this.explorer.setFrame(frame);
-    this.explorer.setAlpha(isInvulnerable(sim) ? 0.78 : 1);
+    // Blink after a hit (longer than any dodge's invulnerability); dim while dodging.
+    const blinking = sim.invulnerableMs > MOVE.invulnerableMs && Math.floor(sim.invulnerableMs / 70) % 2 === 0;
+    this.explorer.setAlpha(blinking ? 0.3 : isInvulnerable(sim) ? 0.78 : 1);
 
     if (sim.dodges !== this.lastDodgeCount) {
       this.lastDodgeCount = sim.dodges;

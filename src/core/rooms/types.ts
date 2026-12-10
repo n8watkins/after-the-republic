@@ -1,5 +1,6 @@
 import type { ArtId } from '../artIds';
 import type { Rect, Vec } from '../geometry';
+import type { Anchor } from '../spool';
 
 export type RoomId = 'camp' | 'gallery';
 export type Facing = 'down' | 'up' | 'left' | 'right';
@@ -66,6 +67,8 @@ export interface Prop {
   layer: 'floor' | 'standing';
   /** Hidden once this world flag is set (for example a taken pickup). */
   hiddenWhenFlag?: string;
+  /** Hidden until this world flag is set (for example a dropped item). */
+  shownWhenFlag?: string;
   /** Character sheets animate their idle frames. */
   animate?: boolean;
   flipX?: boolean;
@@ -81,6 +84,8 @@ interface InteractableBase {
   radius: number;
   /** Verb shown after the E key, in American English. */
   prompt: string;
+  /** Not offered until this flag is set. */
+  shownWhenFlag?: string;
   /** Not offered once this flag is set. */
   hiddenWhenFlag?: string;
 }
@@ -130,4 +135,9 @@ export interface RoomDef {
   props: Prop[];
   interactables: Interactable[];
   cables: Cable[];
+  /**
+   * Marked points the spool can latch onto, at their floor position. Each has
+   * a prop with the same id that draws it.
+   */
+  anchors: Anchor[];
 }

@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import { isInvulnerable } from '../core/explorer';
+import { slabRect, slabWalkable } from '../core/tender';
 import type { WorldState } from '../core/state';
 import type { GameSession } from './session';
 
@@ -22,7 +23,30 @@ export interface DebugHook {
     dodges: number;
     attacks: number;
     lastAttackAngle: number | null;
+    knockedBack: boolean;
+    hurts: number;
   } | null;
+  /** The cable tender in this room, if any. */
+  tender(): {
+    mode: string;
+    phase: string;
+    health: number;
+    warned: boolean;
+    warning: boolean;
+    facing: number;
+    drift: number;
+    slab: { x: number; y: number; w: number; h: number };
+    slabWalkable: boolean;
+    spool: { phase: string; x: number; y: number; anchorId: string | null };
+    lane: { fromX: number; fromY: number; dirX: number; dirY: number; length: number; blocked: boolean } | null;
+    launches: number;
+    hitsTaken: number;
+    home: { x: number; y: number };
+  } | null;
+  /** The explorer's own spool. */
+  spool(): { phase: string; x: number; y: number; anchorId: string | null; crossings: number; launches: number } | null;
+  /** Names of recent sound effects, oldest first. */
+  sfx(): string[];
   subtitle(): { speaker: string; text: string } | null;
   tones(): { lineId: string; speaker: string; kind: string }[];
   prompt(): string | null;
@@ -60,8 +84,52 @@ export function installDebugHook(session: GameSession, game: Phaser.Game): Debug
         dodges: s.dodges,
         attacks: s.attacks,
         lastAttackAngle: s.lastAttackAngle,
+        knockedBack: s.knockback !== null,
+        hurts: s.hurts,
       };
     },
+    tender: () => {
+      const t = session.tender;
+      if (!t) return null;
+      return {
+        mode: t.mode,
+        phase: t.phase,
+        health: t.health,
+        warned: t.warned,
+        warning: t.warnMs > 0,
+        facing: t.facing,
+        drift: t.drift,
+        slab: slabRect(t),
+        slabWalkable: slabWalkable(t),
+        spool: { phase: t.spool.phase, x: t.spool.tip.x, y: t.spool.tip.y, anchorId: t.spool.anchorId },
+        lane: t.lane
+          ? {
+              fromX: t.lane.from.x,
+              fromY: t.lane.from.y,
+              dirX: t.lane.dir.x,
+              dirY: t.lane.dir.y,
+              length: t.lane.length,
+              blocked: t.lane.blocked,
+            }
+          : null,
+        launches: t.launches,
+        hitsTaken: t.hitsTaken,
+        home: { ...t.setup.home },
+      };
+    },
+    spool: () => {
+      const g = session.grapple;
+      if (!g) return null;
+      return {
+        phase: g.spool.phase,
+        x: g.spool.tip.x,
+        y: g.spool.tip.y,
+        anchorId: g.spool.anchorId,
+        crossings: g.crossings,
+        launches: g.spool.launches,
+      };
+    },
+    sfx: () => session.sfx.played.map((r) => r.name),
     subtitle: () => {
       const current = session.director.current;
       return current ? { speaker: current.line.speaker, text: current.line.text } : null;

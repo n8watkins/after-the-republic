@@ -1,5 +1,8 @@
+import { Sfx } from '../audio/sfx';
 import { VoiceAudio } from '../audio/voiceAudio';
 import type { ExplorerSim } from '../core/explorer';
+import type { Grapple } from '../core/grapple';
+import type { TenderSim } from '../core/tender';
 import { getItemDef } from '../core/items';
 import { SAVE_KEY, clearSave, loadGame, saveGame, type LoadResult, type SaveStorage } from '../core/save';
 import { WorldStore, createInitialState } from '../core/state';
@@ -16,6 +19,7 @@ export class GameSession {
   readonly store: WorldStore;
   readonly director = new VoiceDirector(VOICE_LINES);
   readonly audio = new VoiceAudio();
+  readonly sfx = new Sfx(() => this.audio.context);
   readonly hud: Hud;
   readonly loadResult: LoadResult;
 
@@ -27,6 +31,8 @@ export class GameSession {
 
   /** Live data the room scene publishes for the debug hook. */
   explorer: ExplorerSim | null = null;
+  tender: TenderSim | null = null;
+  grapple: Grapple | null = null;
   prompt: string | null = null;
   transitioning = false;
   viewport: Viewport | null = null;
@@ -134,8 +140,10 @@ export class GameSession {
   }
 
   private refreshCarrying(): void {
-    const names = this.store.get().inventory.map((i) => getItemDef(i.defId)?.name ?? i.defId);
+    const state = this.store.get();
+    const names = state.inventory.map((i) => getItemDef(i.defId)?.name ?? i.defId);
     this.hud.setCarrying(names);
+    this.hud.setHealth(state.explorer.health, state.explorer.maxHealth);
   }
 
   private readonly unlockAudio = (): void => {

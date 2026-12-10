@@ -14,6 +14,10 @@ export const MOVE = {
   attackCooldownMs: 360,
   attackReach: 28,
   attackArcDeg: 110,
+  /** Getting hit: shoved back along the blow, then briefly untouchable. */
+  knockbackSpeed: 300,
+  knockbackMs: 170,
+  hurtInvulnerableMs: 900,
 } as const;
 
 /** Collision box at the feet, so the head can overlap walls in front of it. */
@@ -36,6 +40,8 @@ export interface ExplorerInput {
   attack: boolean;
   /** Attacks need a weapon. */
   canAttack: boolean;
+  /** Being reeled by the spool: no walking, dodging or swinging. */
+  locked?: boolean;
 }
 
 export interface ExplorerSim {
@@ -55,6 +61,9 @@ export interface ExplorerSim {
   attacks: number;
   /** Direction of the most recent swing, in radians. */
   lastAttackAngle: number | null;
+  knockback: { elapsedMs: number; dir: Vec } | null;
+  /** Times hit. */
+  hurts: number;
 }
 
 export function createExplorerSim(x: number, y: number, facing: Facing): ExplorerSim {
@@ -72,7 +81,23 @@ export function createExplorerSim(x: number, y: number, facing: Facing): Explore
     dodges: 0,
     attacks: 0,
     lastAttackAngle: null,
+    knockback: null,
+    hurts: 0,
   };
+}
+
+/**
+ * A blow along `dir`. Ignored while invulnerable (a dodge or the moments after
+ * the last hit). Returns whether it landed; the caller takes the health.
+ */
+export function hurtExplorer(sim: ExplorerSim, dir: Vec): boolean {
+  if (isInvulnerable(sim)) return false;
+  sim.knockback = { elapsedMs: 0, dir: normalize(dir) };
+  sim.invulnerableMs = MOVE.hurtInvulnerableMs;
+  sim.dodge = null;
+  sim.attack = null;
+  sim.hurts += 1;
+  return true;
 }
 
 export function footBox(x: number, y: number): Rect {
@@ -115,10 +140,11 @@ export function stepExplorer(sim: ExplorerSim, input: ExplorerInput, dtMs: numbe
   sim.attackCooldownMs = Math.max(0, sim.attackCooldownMs - dt);
   sim.invulnerableMs = Math.max(0, sim.invulnerableMs - dt);
 
-  const wish = normalize({ x: input.moveX, y: input.moveY });
+  const free = !input.locked && !sim.knockback;
+  const wish = free ? normalize({ x: input.moveX, y: input.moveY }) : { x: 0, y: 0 };
 
   // Start a dodge: along the movement keys, or the facing when standing still.
-  if (input.dodge && !sim.dodge && sim.dodgeCooldownMs === 0) {
+  if (free && input.dodge && !sim.dodge && sim.dodgeCooldownMs === 0) {
     const dir = wish.x === 0 && wish.y === 0 ? facingVector(sim.facing) : wish;
     sim.dodge = { elapsedMs: 0, dir };
     sim.invulnerableMs = MOVE.invulnerableMs;
@@ -127,7 +153,7 @@ export function stepExplorer(sim: ExplorerSim, input: ExplorerInput, dtMs: numbe
   }
 
   // Start an attack toward the aim point. Not during a dodge.
-  if (input.attack && input.canAttack && !sim.dodge && !sim.attack && sim.attackCooldownMs === 0) {
+  if (free && input.attack && input.canAttack && !sim.dodge && !sim.attack && sim.attackCooldownMs === 0) {
     const angle = Math.atan2(input.aim.y - (sim.y - BODY_CENTER_Y), input.aim.x - sim.x);
     sim.attack = { elapsedMs: 0, angle };
     sim.attackCooldownMs = MOVE.attackCooldownMs;
@@ -136,7 +162,14 @@ export function stepExplorer(sim: ExplorerSim, input: ExplorerInput, dtMs: numbe
   }
 
   let velocity: Vec;
-  if (sim.dodge) {
+  if (sim.knockback) {
+    // Shoved back, easing out.
+    const p = sim.knockback.elapsedMs / MOVE.knockbackMs;
+    const speed = MOVE.knockbackSpeed * (1 - p);
+    velocity = { x: sim.knockback.dir.x * speed, y: sim.knockback.dir.y * speed };
+    sim.knockback.elapsedMs += dt;
+    if (sim.knockback.elapsedMs >= MOVE.knockbackMs) sim.knockback = null;
+  } else if (sim.dodge) {
     velocity = { x: sim.dodge.dir.x * MOVE.dodgeSpeed, y: sim.dodge.dir.y * MOVE.dodgeSpeed };
     sim.dodge.elapsedMs += dt;
     if (sim.dodge.elapsedMs >= MOVE.dodgeMs) {

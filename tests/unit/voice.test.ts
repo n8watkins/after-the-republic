@@ -33,12 +33,17 @@ describe('voice registry', () => {
     }
   });
 
-  it('holds every line from the PRD voice table plus the rigger opener', () => {
+  it('holds every line from the PRD voice table, the rigger opener and the tender barks', () => {
     const texts = VOICE_LINES.map((l) => l.text);
     expect(texts).toContain('Still on the far bank. I can hear the hook.');
     expect(texts).toContain('Mind the yellow step. It used to be a little higher.');
     expect(texts).toContain('There were two sets of steps coming in. Only yours are going out.');
-    expect(VOICE_LINES).toHaveLength(9);
+    expect(VOICE_LINES.filter((l) => l.id.startsWith('tender.bark-')).map((l) => l.id)).toEqual([
+      'tender.bark-hostile',
+      'tender.bark-calm',
+    ]);
+    // The PRD budget is 16 to 24 clips in total.
+    expect(VOICE_LINES.length).toBeLessThanOrEqual(24);
   });
 
   it('gives each speaker a different tone', () => {

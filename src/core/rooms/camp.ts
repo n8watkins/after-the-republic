@@ -92,4 +92,5 @@ export const camp: RoomDef = {
     },
   ],
   cables: [{ id: 'bridge-cable', from: { x: 534, y: 186 }, to: { x: 760, y: 182 }, sag: 30, sway: 2 }],
+  anchors: [],
 };

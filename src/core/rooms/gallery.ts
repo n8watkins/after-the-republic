@@ -47,6 +47,11 @@ export const gallery: RoomDef = {
     { id: 'channel', kind: 'water', x: 640, y: 96, w: 96, h: 416 },
     { id: 'pier', kind: 'cover', x: 426, y: 312, w: 44, h: 24 },
     { id: 'counterweight', kind: 'prop', x: 282, y: 60, w: 44, h: 24 },
+    // Anchor posts. Ids match the anchors below; the spool flies past them.
+    { id: 'far-anchor-1', kind: 'prop', x: 779, y: 230, w: 10, h: 6 },
+    { id: 'far-anchor-2', kind: 'prop', x: 863, y: 406, w: 10, h: 6 },
+    { id: 'near-anchor-north', kind: 'prop', x: 599, y: 134, w: 10, h: 6 },
+    { id: 'near-anchor-south', kind: 'prop', x: 599, y: 446, w: 10, h: 6 },
   ],
   zones: [{ id: 'gallery.water-edge', x: 560, y: 96, w: 80, h: 416 }],
   props: [
@@ -55,6 +60,19 @@ export const gallery: RoomDef = {
     { id: 'counterweight', art: 'prop.counterweight', x: 304, y: 84, layer: 'standing' },
     { id: 'far-anchor-1', art: 'prop.anchor', x: 784, y: 236, layer: 'standing' },
     { id: 'far-anchor-2', art: 'prop.anchor', x: 868, y: 412, layer: 'standing' },
+    { id: 'near-anchor-north', art: 'prop.anchor', x: 604, y: 140, layer: 'standing' },
+    { id: 'near-anchor-south', art: 'prop.anchor', x: 604, y: 452, layer: 'standing' },
+    // Where the tender stood: its spool, once it has been defeated.
+    {
+      id: 'dropped-spool',
+      art: 'item.spool',
+      x: 536,
+      y: 276,
+      layer: 'standing',
+      shownWhenFlag: 'tender.defeated',
+      hiddenWhenFlag: 'tender.spool-taken',
+      shadow: true,
+    },
   ],
   interactables: [
     {
@@ -66,6 +84,25 @@ export const gallery: RoomDef = {
       prompt: 'Ride the lift up',
       to: { room: 'camp', spawn: 'from-lift' },
     },
+    {
+      // No name until it is in hand: the player has only seen it work.
+      id: 'gallery.spool',
+      kind: 'pickup',
+      x: 536,
+      y: 276,
+      radius: 30,
+      prompt: 'Pick it up',
+      itemId: 'spool',
+      takenFlag: 'tender.spool-taken',
+      shownWhenFlag: 'tender.defeated',
+    },
   ],
   cables: [],
+  // Two on each bank, so the channel can always be crossed both ways.
+  anchors: [
+    { id: 'far-anchor-1', x: 784, y: 236 },
+    { id: 'far-anchor-2', x: 868, y: 412 },
+    { id: 'near-anchor-north', x: 604, y: 140 },
+    { id: 'near-anchor-south', x: 604, y: 452 },
+  ],
 };
