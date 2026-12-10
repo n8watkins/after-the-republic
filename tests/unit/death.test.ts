@@ -90,7 +90,7 @@ describe('death: the body, the successor, the card', () => {
   it('washes a body nobody could reach to the gallery near bank, on open floor', () => {
     // Salvage, ledge C: only the spool reaches it, and the spool is on the body.
     const s = salvageOnFarBank(700, 240);
-    expect(reachableWithNothing(s, 'farbank', { id: 'here', x: 700, y: 240 })).toBe(false);
+    expect(reachableWithNothing(s, 'farbank', { x: 700, y: 240 })).toBe(false);
     const body = commitDeath(s, { roomId: 'farbank', x: 700, y: 240 });
     expect(body.roomId).toBe('gallery');
     expect(body.washed).toBe(true);
@@ -137,7 +137,7 @@ describe('death: the body, the successor, the card', () => {
       expect(clearOfSolids(s, 'gallery', a)).toBe(true);
       for (const b of s.bodies.slice(i + 1)) expect(distance(a, b)).toBeGreaterThanOrEqual(BODY.spacing - 0.5);
     }
-    expect(bodyNear(s, 'gallery', { id: 'here', x: 556, y: 274 })).not.toBeNull();
+    expect(bodyNear(s, 'gallery', { x: 556, y: 274 })).not.toBeNull();
     expect(s.explorer.name).toBe(explorerFor(7).name);
   });
 
