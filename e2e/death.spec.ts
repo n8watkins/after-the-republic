@@ -152,7 +152,10 @@ test('lost to the boom with the spool and keepsake: the water brings the body ba
   // Westbound from ledge D, fire so the boom comes round as the line pulls,
   // until it throws them back (a shot it knocks aside only costs time).
   const anchor = { x: 712, y: 304 };
-  for (let attempt = 0; attempt < 10 && (await state(page)).generation === 1; attempt += 1) {
+  // The pulling-line window is about 480-720 ms before the boom passes. A
+  // slow runner fires late, so each miss (knocked aside) aims a little earlier.
+  let lo = 520;
+  for (let attempt = 0; attempt < 12 && (await state(page)).generation === 1; attempt += 1, lo = Math.min(lo + 40, 660)) {
     await walkTo(page, 900, 304);
     await expect
       .poll(async () => (await page.evaluate(([x, y]) => window.__atr?.sweep(x, y)?.clearMs ?? 0, [anchor.x, anchor.y] as const)) > 1500, {
@@ -164,7 +167,7 @@ test('lost to the boom with the spool and keepsake: the water brings the body ba
       .poll(
         async () => {
           const ms = (await page.evaluate(([x, y]) => window.__atr?.sweep(x, y)?.clearMs ?? 0, [anchor.x, anchor.y] as const)) ?? 0;
-          return ms > 470 && ms < 640;
+          return ms > lo && ms < lo + 90;
         },
         { timeout: 15_000, intervals: [20] },
       )
