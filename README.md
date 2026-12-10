@@ -1,0 +1,13 @@
+# After the Republic
+
+Working title · OpenGame Game Jam #1 · December 2026
+
+A high-density pixel-art action RPG set after an AI-driven catastrophe. Explore underground ruins, fight machines, salvage their equipment, and rebuild a settlement across generations of explorers.
+
+**Design promise:** Discover something extraordinary, risk your life to retrieve it, and leave the next explorer a better world.
+
+- [Product requirements and game design](PRD.md)
+- [Jam compliance](JAM_RULES.md)
+- [Development guidance](AGENTS.md)
+
+Status: pre-production. No game implementation yet. First goal: a five-minute playable vertical slice, then expand only where playtesting supports it.
