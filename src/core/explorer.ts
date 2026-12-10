@@ -53,6 +53,8 @@ export interface ExplorerSim {
   /** Counters for tests and the debug hook. */
   dodges: number;
   attacks: number;
+  /** Direction of the most recent swing, in radians. */
+  lastAttackAngle: number | null;
 }
 
 export function createExplorerSim(x: number, y: number, facing: Facing): ExplorerSim {
@@ -69,6 +71,7 @@ export function createExplorerSim(x: number, y: number, facing: Facing): Explore
     attackCooldownMs: 0,
     dodges: 0,
     attacks: 0,
+    lastAttackAngle: null,
   };
 }
 
@@ -129,6 +132,7 @@ export function stepExplorer(sim: ExplorerSim, input: ExplorerInput, dtMs: numbe
     sim.attack = { elapsedMs: 0, angle };
     sim.attackCooldownMs = MOVE.attackCooldownMs;
     sim.attacks += 1;
+    sim.lastAttackAngle = angle;
   }
 
   let velocity: Vec;

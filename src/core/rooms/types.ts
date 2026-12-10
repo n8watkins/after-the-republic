@@ -69,6 +69,8 @@ export interface Prop {
   /** Character sheets animate their idle frames. */
   animate?: boolean;
   flipX?: boolean;
+  /** Draw a soft contact shadow at the anchor (characters). */
+  shadow?: boolean;
 }
 
 interface InteractableBase {

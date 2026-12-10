@@ -66,7 +66,7 @@ export const camp: RoomDef = {
       layer: 'standing',
       hiddenWhenFlag: 'taken:camp.pry-bar',
     },
-    { id: 'rigger', art: 'rigger', x: 482, y: 230, layer: 'standing', animate: true },
+    { id: 'rigger', art: 'rigger', x: 482, y: 230, layer: 'standing', animate: true, shadow: true },
   ],
   interactables: [
     {

@@ -116,15 +116,34 @@ function river(c: PixelCanvas, a: Area, rnd: () => number): void {
     const y = a.y + rnd() * a.h;
     c.vline(x, y, y + 3 + rnd() * 8, S.seaGlassDeep, 0.55);
   }
-  // Earth banks with a muddy lip.
+  // Earth banks with a muddy lip, and reeds along both edges.
   c.rect(a.x - 3, a.y, 3, a.h, S.dirtDeep);
   c.vline(a.x - 3, a.y, a.y + a.h - 1, S.dirt);
   c.rect(a.x + a.w, a.y, 3, a.h, S.dirtDeep);
   c.vline(a.x + a.w + 2, a.y, a.y + a.h - 1, S.dirt);
+  for (let y = a.y + 4; y < a.y + a.h - 8; y += 3 + Math.floor(rnd() * 9)) {
+    for (const [bx, dir] of [
+      [a.x - 5, -1],
+      [a.x + a.w + 4, 1],
+    ] as const) {
+      const hgt = 3 + Math.floor(rnd() * 5);
+      c.vline(bx, y, y + hgt, S.mossLift);
+      c.px(bx + dir, y + 1, S.mossLift);
+      c.px(bx - dir, y + hgt, S.mossDeep);
+    }
+  }
 }
 
 function ground(c: PixelCanvas, a: Area, base: string, rnd: () => number): void {
   c.rect(a.x, a.y, a.w, a.h, base);
+  // Broad patches of darker and lighter growth break up the flat field.
+  for (let i = 0; i < (a.w * a.h) / 5000; i += 1) {
+    const x = a.x + rnd() * a.w;
+    const y = a.y + rnd() * a.h;
+    const rx = 10 + rnd() * 26;
+    const ry = rx * (0.4 + rnd() * 0.3);
+    c.ellipse(x, y, rx, ry, rnd() < 0.6 ? S.mossDeep : S.mossLift, 0.45);
+  }
   for (let y = a.y; y < a.y + a.h; y += 1) {
     for (let x = a.x; x < a.x + a.w; x += 1) {
       const r = rnd();
@@ -152,6 +171,13 @@ function path(c: PixelCanvas, a: Area, rnd: () => number): void {
   }
   for (let i = 0; i < (a.w * a.h) / 20; i += 1) {
     c.px(a.x + 2 + rnd() * (a.w - 4), a.y + rnd() * a.h, rnd() < 0.5 ? S.dirtDeep : S.dirtLift);
+  }
+  // A few pebbles.
+  for (let i = 0; i < (a.w * a.h) / 900; i += 1) {
+    const x = a.x + 4 + rnd() * (a.w - 8);
+    const y = a.y + 3 + rnd() * (a.h - 6);
+    c.rect(x, y, 2, 1, S.porcelainShade, 0.8);
+    c.px(x, y + 1, S.dirtDeep);
   }
 }
 
