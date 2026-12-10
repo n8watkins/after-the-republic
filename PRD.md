@@ -159,6 +159,9 @@ Phaser 3, TypeScript and Vite, shipped as a static bundle with all assets local.
 
 ## Order of work
 
+**Progress (December 10):** steps 1 to 4 are built and merged, and step 6 is in progress.
+The OpenGame deploy in step 1 and all of step 5 are postponed: the build uses art drawn in code and subtitles with a tone until generated images and recorded voices are made.
+
 Each step ends with something that can be played.
 Art and voice generation run alongside from the first step, because they depend on outside tools.
 
