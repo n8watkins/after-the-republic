@@ -433,7 +433,8 @@ kbd {
 
 .cue {
   position: absolute;
-  top: 24%;
+  /* Below the explorer at the pin (the camera is at the room's top edge there), above the subtitles. */
+  top: 38%;
   left: 50%;
   transform: translateX(-50%);
   display: flex;
