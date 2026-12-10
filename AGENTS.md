@@ -7,4 +7,4 @@ Read PRD.md and JAM_RULES.md before changing the game.
 - Document licenses and creation dates for assets (including AI voices/art); do not copy existing games or finished game-specific systems. Preserve development history.
 - Test movement, dodge, weapon pickup/use, escape, death, successor selection, corpse recovery and save reload. Check keyboard/mouse, responsive layouts, frame rate, performance and audio subtitles.
 - Before claiming a feature complete, run relevant tests and actually play the scenario when possible. Report blockers honestly.
-- No publishing/submitting externally until Nathan authorizes the actual release. Keep a private development repository; no public source exposure without approval.
+- No publishing/submitting externally until Nathan authorizes the actual release. The source repository is public (approved Dec 10, 2026): never commit secrets, unlicensed assets or private notes.
