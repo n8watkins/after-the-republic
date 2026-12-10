@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { boot, pressInteract, waitForRoom, walkTo } from './helpers';
+import { boot, clickNearExplorer, pressInteract, waitForRoom, walkTo } from './helpers';
 
 /**
  * The jam's window sizes. The canvas must cover the window with no bars and
@@ -64,6 +64,10 @@ for (const [w, h] of SIZES) {
     await walkTo(page, 520, 300);
     await checkTextInside(page, w, h);
     if (shots) await page.screenshot({ path: `${shots}/gallery-${w}x${h}.png` });
+    await walkTo(page, 330, 140);
+    await clickNearExplorer(page, 60, -16);
+    await page.waitForTimeout(90);
+    if (shots) await page.screenshot({ path: `${shots}/gallery-north-${w}x${h}.png` });
 
     // Resizing to another size refits the canvas.
     await page.setViewportSize({ width: 1280, height: 800 });

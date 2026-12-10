@@ -98,29 +98,31 @@ export function drawLift(): PixelCanvas {
 
 /** Ceramic-plated pier: low cover in the gallery. Anchor bottom-center. */
 export function drawPier(): PixelCanvas {
-  const c = new PixelCanvas(48, 72);
-  // Front face: iron core faced with ceramic plates.
-  c.rect(2, 20, 44, 50, S.iron);
-  for (let y = 22; y < 68; y += 12) {
-    const offset = (y / 12) % 2 === 0 ? 0 : 7;
-    for (let x = 3 + offset - 7; x < 46; x += 14) {
-      c.rect(Math.max(3, x), y, Math.min(13, 45 - x), 10, P.porcelain);
-      c.hline(Math.max(3, x), Math.min(45, x + 12), y + 9, S.porcelainShade);
-    }
+  const c = new PixelCanvas(48, 64);
+  // Front face: deep blue-green iron with vertical ribs.
+  c.rect(2, 18, 44, 44, S.iron);
+  for (let x = 6; x < 44; x += 8) {
+    c.vline(x, 19, 60, S.ironLift);
+    c.vline(x + 1, 19, 60, S.inkLift);
   }
-  // Hairline fractures and one freshly fired plate.
-  c.line(12, 25, 15, 31, P.ink);
-  c.line(15, 31, 14, 34, P.ink);
-  c.line(33, 49, 37, 53, P.ink);
-  c.rect(24, 58, 13, 9, S.porcelainBright);
-  // Top face.
-  c.rect(0, 8, 48, 14, S.porcelainShade);
-  c.rect(2, 9, 44, 10, P.porcelain);
-  c.hline(2, 45, 9, S.porcelainBright);
-  c.rect(16, 11, 16, 5, S.iron);
-  c.rect(17, 12, 14, 3, S.ironLift);
-  // Waterline stain at the foot.
-  c.rect(2, 66, 44, 4, S.iron);
+  // One band of ceramic shell plates, one plate freshly fired.
+  c.rect(2, 30, 44, 12, S.porcelainShade);
+  for (let x = 2; x < 46; x += 11) {
+    c.vline(x, 30, 41, S.slateDeep);
+    c.hline(x + 1, Math.min(45, x + 10), 30, P.porcelain);
+  }
+  c.rect(25, 31, 9, 10, S.porcelainBright);
+  c.line(9, 32, 11, 36, P.ink);
+  c.line(11, 36, 10, 39, P.ink);
+  // Dark foot where water once stood.
+  c.rect(2, 54, 44, 8, S.inkLift);
+  c.hline(2, 45, 54, S.seaGlassDeep);
+  // Top face, a little lighter than the sides, with a bolted cap.
+  c.rect(0, 6, 48, 13, S.ironLift);
+  c.hline(0, 47, 6, P.seaGlass);
+  c.hline(0, 47, 18, S.inkLift);
+  c.rect(17, 9, 14, 6, S.iron);
+  for (const x of [4, 42]) c.rect(x, 10, 2, 2, S.porcelainShade);
   c.outline(P.ink);
   return c;
 }

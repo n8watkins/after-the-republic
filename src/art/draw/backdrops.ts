@@ -17,10 +17,11 @@ export function drawRoomBackdrop(room: RoomDef): PixelCanvas {
 
   const byKind = (...kinds: Area['kind'][]) => room.areas.filter((a) => kinds.includes(a.kind));
 
-  for (const a of byKind('floor')) tiles(c, a, S.slateDeep, '#2E444D', S.inkLift, rnd);
-  for (const a of byKind('alcove')) tiles(c, a, S.inkLift, '#22363E', S.inkDeep, rnd);
+  // Floors stay low-contrast so walls, water and characters carry the eye.
+  for (const a of byKind('floor')) tiles(c, a, '#2A3F48', '#2C434C', '#243840', rnd);
+  for (const a of byKind('alcove')) tiles(c, a, S.inkLift, '#20333B', '#18292F', rnd);
   for (const a of byKind('far-bank')) {
-    tiles(c, a, S.iron, '#284843', S.inkLift, rnd);
+    tiles(c, a, '#223D3C', '#24403E', '#1B3232', rnd);
     // Cool reflected light near the water edge.
     for (let x = 0; x < 24; x += 1) c.rect(a.x + x, a.y, 1, a.h, P.seaGlass, 0.09 * (1 - x / 24));
   }
@@ -35,10 +36,8 @@ export function drawRoomBackdrop(room: RoomDef): PixelCanvas {
   for (const a of byKind('path')) path(c, a, rnd);
   for (const a of byKind('water')) water(c, a, rnd);
   for (const a of byKind('river')) river(c, a, rnd);
-  for (const a of byKind('slab-lane')) {
-    c.rect(a.x + 4, a.y + 6, a.w - 8, a.h - 12, S.inkLift, 0.55);
-    c.hline(a.x + 4, a.x + a.w - 5, a.y + 6, P.slate, 0.4);
-  }
+  // 'slab-lane' is left unpainted: the tender's slab is drawn by its own step.
+  if (room.mood === 'deep') darkenAwayFromLight(c, room);
   for (const a of byKind('wall')) wall(c, a, room, rnd);
   for (const a of byKind('cliff')) cliff(c, a, room, rnd);
   for (const a of byKind('doorway')) doorway(c, a);
@@ -73,10 +72,44 @@ function tenderBay(c: PixelCanvas, a: Area, rnd: () => number): void {
     const y = a.y + 10 + rnd() * (a.h - 20);
     c.line(x, y, x + 6 + rnd() * 8, y + (rnd() - 0.5) * 4, P.seaGlass, 0.22);
   }
-  const gy = a.y + Math.floor(a.h * 0.4);
-  c.hline(a.x + 30, a.x + a.w - 1, gy, S.inkDeep);
-  c.hline(a.x + 30, a.x + a.w - 1, gy + 1, S.inkLift);
-  c.hline(a.x + 30, a.x + a.w - 1, gy + 2, P.slate, 0.6);
+  // Polished contact points where its feet always stand.
+  for (const [fx, fy] of [
+    [0.3, 0.25],
+    [0.3, 0.75],
+    [0.6, 0.2],
+    [0.6, 0.8],
+  ] as const) {
+    c.ellipse(a.x + a.w * fx, a.y + a.h * fy, 5, 3, S.slateLift, 0.5);
+  }
+}
+
+/**
+ * Underground light: lamps at the lift and cold light off the water; the rest
+ * falls into shadow. Baked into the placeholder; a painted backdrop brings its own.
+ */
+function darkenAwayFromLight(c: PixelCanvas, room: RoomDef): void {
+  // Each light is a rect (a point when w = h = 0) with a falloff radius.
+  const lights: { x: number; y: number; w: number; h: number; r: number }[] = [];
+  for (const a of room.areas) {
+    if (a.kind === 'lift-pad') lights.push({ x: a.x + a.w / 2, y: a.y + a.h / 2, w: 0, h: 0, r: 210 });
+    if (a.kind === 'alcove') lights.push({ x: a.x + a.w / 2, y: a.y + a.h, w: 0, h: 0, r: 120 });
+    if (a.kind === 'water') lights.push({ x: a.x + a.w / 2, y: a.y, w: 0, h: a.h, r: 200 });
+    if (a.kind === 'tender-bay') lights.push({ x: a.x + a.w / 2, y: a.y + a.h / 2, w: 0, h: 0, r: 170 });
+  }
+  for (let y = 0; y < c.height; y += 1) {
+    for (let x = 0; x < c.width; x += 1) {
+      let lit = 0;
+      for (const l of lights) {
+        const dx = Math.max(l.x - x, 0, x - (l.x + l.w));
+        const dy = Math.max(l.y - y, 0, y - (l.y + l.h));
+        const d = Math.hypot(dx, dy) / l.r;
+        if (d < 1) lit = Math.max(lit, 1 - d * d);
+      }
+      // Fine steps: coarse bands showed as rings on the quiet floor.
+      const shade = Math.round((1 - lit) * 24) / 24;
+      if (shade > 0) c.px(x, y, '#060C0F', shade * 0.4);
+    }
+  }
 }
 
 function water(c: PixelCanvas, a: Area, rnd: () => number): void {
@@ -184,13 +217,17 @@ function path(c: PixelCanvas, a: Area, rnd: () => number): void {
 function wall(c: PixelCanvas, a: Area, room: RoomDef, rnd: () => number): void {
   const hasFace = a.y + a.h < room.height && a.w > a.h / 2;
   const faceTop = hasFace ? a.y + a.h - FACE : a.y + a.h;
-  // Wall top: dark iron with structural beams.
+  // Wall top: dark iron mass with faint seams and rivets.
   c.rect(a.x, a.y, a.w, faceTop - a.y, S.inkDeep);
-  for (let y = a.y + 12; y < faceTop - 4; y += 24) {
-    c.rect(a.x, y, a.w, 3, S.iron);
-    c.hline(a.x, a.x + a.w - 1, y, S.ironLift);
+  const horizontal = a.w >= a.h;
+  if (horizontal) {
+    for (let y = a.y + 16; y < faceTop - 6; y += 22) c.hline(a.x, a.x + a.w - 1, y, S.inkLift);
+  } else {
+    for (let y = a.y + 20; y < a.y + a.h - 4; y += 48) c.hline(a.x, a.x + a.w - 1, y, S.inkLift);
   }
-  for (let x = a.x + 40; x < a.x + a.w - 4; x += 96) c.rect(x, a.y, 3, faceTop - a.y, S.iron);
+  for (let i = 0; i < (a.w * (faceTop - a.y)) / 700; i += 1) {
+    c.px(a.x + 2 + rnd() * (a.w - 4), a.y + 2 + rnd() * Math.max(1, faceTop - a.y - 4), S.iron);
+  }
   // Sea-glass rim where the top meets the room.
   if (hasFace) c.hline(a.x, a.x + a.w - 1, faceTop - 1, P.seaGlass);
   else if (a.y >= room.height - a.h) c.hline(a.x, a.x + a.w - 1, a.y, P.seaGlass);

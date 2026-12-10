@@ -7,7 +7,7 @@
   --ochre: #cb944f;
   --coral: #f57560;
   --hud-gap: clamp(14px, 3.2vh, 40px);
-  --hud-text: clamp(16px, 0.9vw + 8px, 28px);
+  --hud-text: clamp(17px, 0.9vw + 8px, 28px);
   color-scheme: dark;
 }
 
