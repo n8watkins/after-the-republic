@@ -1,6 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const PORT = 5211;
+/** ATR_E2E_PORT lets parallel worktrees test side by side. */
+const PORT = Number(process.env.ATR_E2E_PORT ?? 5211);
 
 export default defineConfig({
   testDir: './e2e',
