@@ -11,7 +11,20 @@ import {
   serialize,
   type SaveStorage,
 } from '../../src/core/save';
-import { createInitialState, isShown, recordTender, takePickup, tenderSavedFrom } from '../../src/core/state';
+import { bridgeDueOnArrival, canMountSpool, endCardDue, fixBridge, markEndCardSeen } from '../../src/core/ending';
+import { ensureSafePosition } from '../../src/core/safety';
+import {
+  addItem,
+  commitAlliance,
+  commitOutcome,
+  createInitialState,
+  hasFact,
+  hasFlag,
+  isShown,
+  recordTender,
+  takePickup,
+  tenderSavedFrom,
+} from '../../src/core/state';
 import { TENDER } from '../../src/core/tender';
 
 class MemoryStorage implements SaveStorage {
@@ -155,7 +168,8 @@ describe('save version 2: the cable tender', () => {
     expect(result.migratedFrom).toBe(1);
     expect(result.state.tender).toEqual({ health: TENDER.maxHealth });
     expect(result.state.inventory.map((i) => i.defId)).toEqual(['pry-bar']);
-    expect(tenderSavedFrom(result.state)).toEqual({ health: TENDER.maxHealth, warned: false, defeated: false });
+    expect(tenderSavedFrom(result.state)).toEqual({ health: TENDER.maxHealth, warned: false, defeated: false, allied: false, offered: false });
+    expect(result.state.outcome).toBe('none');
   });
 
   it('keeps the tender defeated, the slab sunk and one spool across a reload', () => {
@@ -171,7 +185,8 @@ describe('save version 2: the cable tender', () => {
 
     const loaded = loadGame(storage);
     if (!loaded.ok) throw new Error(loaded.reason);
-    expect(tenderSavedFrom(loaded.state)).toEqual({ health: 0, warned: true, defeated: true });
+    expect(tenderSavedFrom(loaded.state)).toEqual({ health: 0, warned: true, defeated: true, allied: false, offered: false });
+    expect(loaded.state.outcome).toBe('salvage');
     expect(takePickup(loaded.state, pickup)).toBeNull();
     expect(loaded.state.inventory.filter((i) => i.defId === 'spool')).toHaveLength(1);
     expect(isShown(loaded.state, pickup)).toBe(false);
@@ -181,6 +196,170 @@ describe('save version 2: the cable tender', () => {
     const state = createInitialState();
     recordTender(state, { health: 4, warned: true, defeated: false });
     recordTender(state, { health: 3, warned: false, defeated: false });
-    expect(tenderSavedFrom(state)).toEqual({ health: 3, warned: true, defeated: false });
+    expect(tenderSavedFrom(state)).toEqual({ health: 3, warned: true, defeated: false, allied: false, offered: false });
+  });
+});
+
+describe('save version 3: the outcome and the camp after', () => {
+  function v2Envelope(state: Record<string, unknown>): string {
+    return JSON.stringify({ version: 2, savedAt: '', state });
+  }
+
+  function asV2(state: ReturnType<typeof createInitialState>): Record<string, unknown> {
+    const v2 = structuredClone(state) as unknown as Record<string, unknown>;
+    delete v2.outcome;
+    return v2;
+  }
+
+  it('migrates a step 2 save with the tender standing to an undecided outcome', () => {
+    const result = deserialize(v2Envelope(asV2(playedState())));
+    if (!result.ok) throw new Error(result.reason);
+    expect(result.migratedFrom).toBe(2);
+    expect(result.state.outcome).toBe('none');
+    expect(result.state.inventory.map((i) => i.defId)).toEqual(['pry-bar']);
+  });
+
+  it('migrates a step 2 save with the tender defeated to the salvage outcome, spool kept once', () => {
+    const state = playedState();
+    state.flags['tender.defeated'] = true;
+    state.flags['taken:gallery.spool'] = true;
+    state.tender.health = 0;
+    addItem(state, 'spool');
+    const result = deserialize(v2Envelope(asV2(state)));
+    if (!result.ok) throw new Error(result.reason);
+    expect(result.state.outcome).toBe('salvage');
+    expect(result.state.inventory.filter((i) => i.defId === 'spool')).toHaveLength(1);
+  });
+
+  it('refuses an unknown outcome, or an alliance with a defeated tender', () => {
+    const bad = createInitialState() as unknown as Record<string, unknown>;
+    bad.outcome = 'both';
+    expect(deserialize(JSON.stringify({ version: SAVE_VERSION, savedAt: '', state: bad }))).toEqual({ ok: false, reason: 'invalid' });
+    const both = createInitialState();
+    both.outcome = 'alliance';
+    both.flags['tender.defeated'] = true;
+    expect(deserialize(JSON.stringify({ version: SAVE_VERSION, savedAt: '', state: both }))).toEqual({ ok: false, reason: 'invalid' });
+  });
+
+  it('keeps the outcome, the bridge and the end card across a reload', () => {
+    const storage = new MemoryStorage();
+    const state = playedState();
+    expect(commitAlliance(state, { x: 334, y: 92 })).toBe(true);
+    expect(fixBridge(state)).toBe(true);
+    expect(markEndCardSeen(state)).toBe(true);
+    saveGame(storage, state);
+    const loaded = loadGame(storage);
+    if (!loaded.ok) throw new Error(loaded.reason);
+    expect(loaded.state.outcome).toBe('alliance');
+    expect(fixBridge(loaded.state)).toBe(false);
+    expect(markEndCardSeen(loaded.state)).toBe(false);
+  });
+});
+
+describe('outcomes exclude each other', () => {
+  it('a defeated tender decides salvage, and alliance can no longer happen', () => {
+    const state = createInitialState();
+    recordTender(state, { health: 0, warned: true, defeated: true });
+    expect(state.outcome).toBe('salvage');
+    expect(commitAlliance(state, { x: 1, y: 1 })).toBe(false);
+    expect(state.outcome).toBe('salvage');
+    expect(commitOutcome(state, 'alliance')).toBe(false);
+  });
+
+  it('after the alliance the tender can never be recorded as damaged or defeated', () => {
+    const state = createInitialState();
+    expect(commitAlliance(state, { x: 334, y: 92 })).toBe(true);
+    expect([state.explorer.x, state.explorer.y]).toEqual([334, 92]);
+    recordTender(state, { health: 0, warned: true, defeated: true });
+    expect(state.outcome).toBe('alliance');
+    expect(hasFlag(state, 'tender.defeated')).toBe(false);
+    expect(state.tender.health).toBe(TENDER.maxHealth);
+    expect(tenderSavedFrom(state)).toMatchObject({ allied: true, defeated: false });
+  });
+
+  it('facts read the outcome, carried items and flags', () => {
+    const state = createInitialState();
+    expect(hasFact(state, 'outcome:none')).toBe(true);
+    expect(hasFact(state, 'has:spool')).toBe(false);
+    addItem(state, 'spool');
+    expect(hasFact(state, 'has:spool')).toBe(true);
+    commitOutcome(state, 'salvage');
+    expect(hasFact(state, 'outcome:salvage')).toBe(true);
+    expect(isShown(state, { shownWhenFlag: ['outcome:salvage', 'has:spool'], hiddenWhenFlag: 'bridge.fixed' })).toBe(true);
+    state.flags['bridge.fixed'] = true;
+    expect(isShown(state, { shownWhenFlag: ['outcome:salvage', 'has:spool'], hiddenWhenFlag: 'bridge.fixed' })).toBe(false);
+  });
+});
+
+describe('the bridge is fixed exactly once', () => {
+  it('salvage: only with the spool carried, once; the spool stays in hand', () => {
+    const state = createInitialState();
+    expect(fixBridge(state)).toBe(false);
+    recordTender(state, { health: 0, warned: true, defeated: true });
+    expect(canMountSpool(state)).toBe(false);
+    expect(fixBridge(state)).toBe(false);
+    addItem(state, 'spool');
+    expect(canMountSpool(state)).toBe(true);
+    expect(fixBridge(state)).toBe(true);
+    expect(fixBridge(state)).toBe(false);
+    expect(canMountSpool(state)).toBe(false);
+    expect(state.inventory.filter((i) => i.defId === 'spool')).toHaveLength(1);
+  });
+
+  it('alliance: due on arrival at camp, then never again', () => {
+    const state = createInitialState();
+    expect(bridgeDueOnArrival(state)).toBe(false);
+    commitAlliance(state, { x: 334, y: 92 });
+    expect(bridgeDueOnArrival(state)).toBe(true);
+    expect(fixBridge(state)).toBe(true);
+    expect(bridgeDueOnArrival(state)).toBe(false);
+    expect(fixBridge(state)).toBe(false);
+  });
+
+  it('the end card is due once the bridge is fixed, and shown once', () => {
+    const state = createInitialState();
+    expect(endCardDue(state)).toBe(false);
+    commitAlliance(state, { x: 334, y: 92 });
+    fixBridge(state);
+    expect(endCardDue(state)).toBe(true);
+    expect(markEndCardSeen(state)).toBe(true);
+    expect(markEndCardSeen(state)).toBe(false);
+    expect(endCardDue(state)).toBe(false);
+  });
+});
+
+describe('a reload restores a safe position', () => {
+  it('leaves a safe position alone', () => {
+    const state = playedState();
+    expect(ensureSafePosition(state)).toBe(false);
+    expect([state.explorer.x, state.explorer.y]).toEqual([112, 392]);
+  });
+
+  it('moves the explorer off a slab that is not held on load', () => {
+    const state = playedState();
+    state.explorer.x = 688;
+    state.explorer.y = 232;
+    expect(ensureSafePosition(state)).toBe(true);
+    expect([state.explorer.x, state.explorer.y]).toEqual([112, 392]);
+  });
+
+  it('keeps the explorer on the slab once the counterweight holds it', () => {
+    const state = playedState();
+    commitAlliance(state, { x: 688, y: 232 });
+    expect(ensureSafePosition(state)).toBe(false);
+  });
+
+  it('on the camp bridge: safe only once it is in place', () => {
+    const state = createInitialState();
+    state.explorer.x = 672;
+    state.explorer.y = 230;
+    expect(ensureSafePosition(state)).toBe(true);
+    expect(state.explorer.x).toBe(200);
+    commitAlliance(state, { x: 0, y: 0 });
+    state.roomId = 'camp';
+    fixBridge(state);
+    state.explorer.x = 672;
+    state.explorer.y = 230;
+    expect(ensureSafePosition(state)).toBe(false);
   });
 });

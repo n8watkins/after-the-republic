@@ -2,20 +2,26 @@ import { CHARACTER_FRAME, type ArtId } from '../core/artIds';
 import { ROOMS } from '../core/rooms';
 import { drawRoomBackdrop } from './draw/backdrops';
 import { drawExplorerSheet, drawRiggerSheet, drawShadow } from './draw/characters';
+import type { PortraitMood } from '../core/talk/conversation';
+import { drawRiggerPortrait, drawTenderPortrait } from './draw/portraits';
 import {
   drawAnchor,
   drawCounterweight,
+  drawCounterweightRails,
   drawCrate,
   drawDust,
   drawFootbridge,
   drawLift,
   drawPier,
+  drawPin,
   drawPryBar,
+  drawSheave,
   drawShelter,
   drawSpan,
   drawSwing,
   drawWaterShimmer,
   drawWinch,
+  drawWinchBracket,
 } from './draw/props';
 import { drawSlab, drawSpark, drawSpool, drawTenderArch, drawTenderBody, drawTenderHorn, drawTenderLeg } from './draw/tender';
 import type { PixelCanvas } from './pixels';
@@ -70,15 +76,28 @@ export const ART: Readonly<Record<ArtId, ArtEntry>> = {
   'prop.lift': { source: code(drawLift), origin: feet },
   'prop.pier': { source: code(drawPier), origin: feet },
   'prop.counterweight': { source: code(drawCounterweight), origin: feet },
+  'prop.counterweight-rails': { source: code(drawCounterweightRails), origin: feet },
+  'prop.pin': { source: code(drawPin), origin: center },
   'prop.anchor': { source: code(drawAnchor), origin: feet },
   'prop.winch': { source: code(drawWinch), origin: feet },
+  'prop.winch-bracket': { source: code(drawWinchBracket), origin: feet },
+  'prop.sheave': { source: code(drawSheave), origin: feet },
   'prop.shelter': { source: code(drawShelter), origin: feet },
   'prop.crate': { source: code(drawCrate), origin: feet },
   'prop.span': { source: code(drawSpan), origin: feet },
   'prop.footbridge': { source: code(drawFootbridge), origin: feet },
   'room.camp.backdrop': { source: code(() => drawRoomBackdrop(ROOMS.camp)), origin: topLeft },
   'room.gallery.backdrop': { source: code(() => drawRoomBackdrop(ROOMS.gallery)), origin: topLeft },
+  'portrait.tender.neutral': { source: code(() => drawTenderPortrait('neutral')), origin: topLeft },
+  'portrait.tender.attentive': { source: code(() => drawTenderPortrait('attentive')), origin: topLeft },
+  'portrait.tender.alarmed': { source: code(() => drawTenderPortrait('alarmed')), origin: topLeft },
+  'portrait.rigger': { source: code(drawRiggerPortrait), origin: topLeft },
 };
+
+/** Portrait art for a speaker and mood (the tender has three; the rigger one). */
+export function portraitArt(speaker: 'tender' | 'rigger', mood: PortraitMood = 'neutral'): ArtId {
+  return speaker === 'rigger' ? 'portrait.rigger' : `portrait.tender.${mood}`;
+}
 
 export function artEntry(id: ArtId): ArtEntry {
   return ART[id];

@@ -21,6 +21,9 @@ export class Hud {
   private readonly resumeButton: HTMLButtonElement;
   private readonly health: HTMLElement;
   private readonly found: HTMLElement;
+  private readonly cue: HTMLElement;
+  private readonly cueLabel: HTMLElement;
+  private readonly cueBar: HTMLElement;
   private roomTitleTimer = 0;
   private foundTimer = 0;
   private healthShown = '';
@@ -43,6 +46,10 @@ export class Hud {
         <span><kbd>E</kbd> interact</span>
         <span><kbd>Esc</kbd> pause</span>
       </div>
+      <div class="cue" hidden role="status" aria-live="assertive">
+        <div class="cue-text"><kbd>E</kbd><span class="cue-label"></span></div>
+        <div class="cue-bar"><span></span></div>
+      </div>
       <div class="hud-bottom">
         <div class="prompt" hidden><kbd>E</kbd><span class="prompt-text"></span></div>
         <div class="subtitle" hidden role="status" aria-live="polite">
@@ -54,7 +61,7 @@ export class Hud {
           <h1 id="pause-title">Paused</h1>
           <button type="button" data-action="resume">Resume</button>
           <button type="button" data-action="new-game">New game</button>
-          <p class="pause-help">WASD move, mouse aims, left click swings, right click fires the spool once you carry it, Space dodges, E interacts, Enter skips a line.</p>
+          <p class="pause-help">WASD move, mouse aims, left click swings, right click fires the spool once you carry it, Space dodges, E interacts and talks, Enter skips a line. In a conversation: arrows or W and S, or number keys, then Enter; Esc closes it.</p>
         </div>
       </div>`;
     const q = <T extends HTMLElement>(sel: string) => {
@@ -76,6 +83,33 @@ export class Hud {
     q('[data-action="new-game"]').addEventListener('click', handlers.onNewGame);
     this.health = q('.health');
     this.found = q('.found');
+    this.cue = q('.cue');
+    this.cueLabel = q('.cue-label');
+    this.cueBar = q('.cue-bar span');
+  }
+
+  /** The HUD's root element, for panels that live in it. */
+  get element(): HTMLElement {
+    return this.root;
+  }
+
+  /**
+   * A large timed cue in the middle of the screen (the slack interval), with
+   * a bar draining as the time runs out. Null hides it.
+   */
+  setCue(text: string | null, left = 1): void {
+    if (text === null) {
+      this.cue.hidden = true;
+      return;
+    }
+    if (this.cueLabel.textContent !== text) this.cueLabel.textContent = text;
+    this.cueBar.style.transform = `scaleX(${Math.max(0, Math.min(1, left)).toFixed(3)})`;
+    this.cue.hidden = false;
+  }
+
+  /** While a conversation is open, the bottom prompt and subtitle make way for its panel. */
+  setTalking(talking: boolean): void {
+    this.root.classList.toggle('is-talking', talking);
   }
 
   /** Health as pips; a short shake when it drops. */

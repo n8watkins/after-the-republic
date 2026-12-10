@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import { isInvulnerable } from '../core/explorer';
-import { slabRect, slabWalkable } from '../core/tender';
+import { slabRect, slabWalkable, slackOpen } from '../core/tender';
 import type { WorldState } from '../core/state';
 import type { GameSession } from './session';
 
@@ -42,7 +42,19 @@ export interface DebugHook {
     launches: number;
     hitsTaken: number;
     home: { x: number; y: number };
+    offered: boolean;
+    slackOpen: boolean;
+    slackOffers: number;
+    slabHeld: boolean;
+    nudges: number;
   } | null;
+  /** The open conversation, if any. */
+  talk(): { id: string; speaker: string | null; mood: string; text: string; revealed: boolean; choices: string[]; focus: number } | null;
+  /** The large on-screen cue (the slack interval), if shown. */
+  cue(): string | null;
+  endCardOpen(): boolean;
+  /** The camp's short scene playing now: 'salvage', 'alliance' or null. */
+  campScene(): string | null;
   /** The explorer's own spool. */
   spool(): { phase: string; x: number; y: number; anchorId: string | null; crossings: number; launches: number } | null;
   /** Names of recent sound effects, oldest first. */
@@ -115,8 +127,20 @@ export function installDebugHook(session: GameSession, game: Phaser.Game): Debug
         launches: t.launches,
         hitsTaken: t.hitsTaken,
         home: { ...t.setup.home },
+        offered: t.offered,
+        slackOpen: slackOpen(t),
+        slackOffers: t.slackOffers,
+        slabHeld: t.slabHeld,
+        nudges: t.nudges,
       };
     },
+    talk: () => session.talk.view,
+    cue: () => {
+      const el = document.querySelector<HTMLElement>('#hud .cue');
+      return el && !el.hidden ? (el.querySelector('.cue-label')?.textContent ?? '') : null;
+    },
+    endCardOpen: () => session.endCardOpen,
+    campScene: () => session.works?.playing ?? null,
     spool: () => {
       const g = session.grapple;
       if (!g) return null;

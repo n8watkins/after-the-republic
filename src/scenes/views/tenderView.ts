@@ -192,7 +192,8 @@ export class TenderView {
 
     // The line's hold on the slab: a short tether from its eye up to the line.
     this.tether.clear();
-    if (t.spool.anchorId && (t.spool.phase === 'reeling' || t.spool.phase === 'holding' || t.spool.phase === 'slack' || t.spool.phase === 'taut')) {
+    const onSlab = t.spool.anchorId === t.setup.anchor.id;
+    if (onSlab && (t.spool.phase === 'reeling' || t.spool.phase === 'holding' || t.spool.phase === 'slack' || t.spool.phase === 'taut')) {
       const eye = { x: r.x + 48 + sway, y: r.y + 3 + bob };
       const a = this.socket(t);
       const b = { x: t.spool.tip.x, y: t.spool.tip.y - SPOOL.carryHeight };

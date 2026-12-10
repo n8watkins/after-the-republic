@@ -1,4 +1,4 @@
-import type { WorldState } from '../state';
+import { hasFact, type WorldState } from '../state';
 import { lineDuration, type VoiceLine } from './lines';
 
 /** Pause between two queued lines, so they never run together. */
@@ -22,6 +22,7 @@ export class VoiceDirector {
   private playing: PlayingLine | null = null;
   private readonly lastStart = new Map<string, number>();
   private nextFreeAt = 0;
+  private holding = false;
 
   constructor(private readonly lines: readonly VoiceLine[]) {}
 
@@ -33,12 +34,18 @@ export class VoiceDirector {
     return this.queue;
   }
 
+  /** While held (a conversation is open), nothing starts and new triggers are dropped. */
+  get held(): boolean {
+    return this.holding;
+  }
+
   /** The first line, in registry order, that this trigger may play now. */
   select(trigger: string, state: Readonly<WorldState>, now: number): VoiceLine | null {
+    if (this.holding) return null;
     for (const line of this.lines) {
       if (!line.triggers.includes(trigger)) continue;
-      if (!line.requiresFlags.every((f) => state.flags[f] === true)) continue;
-      if (line.blockedByFlags.some((f) => state.flags[f] === true)) continue;
+      if (!line.requiresFlags.every((f) => hasFact(state, f))) continue;
+      if (line.blockedByFlags.some((f) => hasFact(state, f))) continue;
       if (this.playing?.line.id === line.id || this.queue.some((q) => q.id === line.id)) continue;
       if (line.replay.kind === 'once' && (state.voicePlayed[line.id] ?? 0) > 0) continue;
       if (line.replay.kind === 'repeat') {
@@ -68,7 +75,7 @@ export class VoiceDirector {
       this.playing = null;
       this.nextFreeAt = now + LINE_GAP_MS;
     }
-    if (!this.playing && now >= this.nextFreeAt) {
+    if (!this.playing && !this.holding && now >= this.nextFreeAt) {
       const next = this.queue.shift();
       if (next) {
         const endsAt = now + lineDuration(next);
@@ -90,11 +97,28 @@ export class VoiceDirector {
     return { type: 'end', line, skipped: true };
   }
 
+  /**
+   * A conversation takes the voice: the current line ends (returned, so the
+   * caller can clear its subtitle), queued lines are dropped, and nothing
+   * plays until release(). Conversations never overlap other lines.
+   */
+  hold(now: number): VoiceEvent | null {
+    this.holding = true;
+    this.queue.length = 0;
+    return this.skip(now);
+  }
+
+  release(now: number): void {
+    this.holding = false;
+    this.nextFreeAt = Math.max(this.nextFreeAt, now + LINE_GAP_MS);
+  }
+
   /** Drop everything (new game). */
   reset(): void {
     this.queue.length = 0;
     this.playing = null;
     this.lastStart.clear();
     this.nextFreeAt = 0;
+    this.holding = false;
   }
 }

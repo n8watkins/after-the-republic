@@ -109,10 +109,32 @@ describe('voice director', () => {
   it('checks required and blocking flags', () => {
     const director = new VoiceDirector(VOICE_LINES);
     const state = createInitialState();
-    expect(director.trigger('event:camp.return', state, 0)).toBeNull();
-    state.flags['ending:salvage'] = true;
-    expect(director.trigger('event:camp.return', state, 0)?.id).toBe('rigger.salvage-return');
-    expect(director.select('zone:camp.rigger', state, 0)).toBeNull();
+    expect(director.trigger('event:camp.bridge-fixed', state, 0)).toBeNull();
+    expect(director.select('zone:camp.rigger', state, 0)?.id).toBe('rigger.hear-the-hook');
+    state.outcome = 'salvage';
+    expect(director.trigger('event:camp.bridge-fixed', state, 0)).toBeNull();
+    state.flags['bridge.fixed'] = true;
+    expect(director.trigger('event:camp.bridge-fixed', state, 0)?.id).toBe('rigger.salvage-return');
+    // The rigger's ordinary greeting changes by ending.
+    expect(director.select('zone:camp.rigger', state, 0)?.id).toBe('rigger.greet-salvage');
+    state.outcome = 'alliance';
+    expect(director.select('zone:camp.rigger', state, 0)?.id).toBe('rigger.greet-alliance');
+  });
+
+  it('holds for a conversation: the current line ends, the queue empties, nothing new starts', () => {
+    const director = new VoiceDirector([line('a'), line('b'), line('c')]);
+    const state = createInitialState();
+    director.trigger('event:a', state, 0);
+    director.trigger('event:b', state, 0);
+    director.tick(0, () => {});
+    expect(director.hold(100)).toMatchObject({ type: 'end', line: { id: 'a' } });
+    expect(director.queued).toEqual([]);
+    expect(director.trigger('event:c', state, 200)).toBeNull();
+    expect(director.tick(5000, () => {})).toEqual([]);
+    director.release(5000);
+    expect(director.tick(5000, () => {})).toEqual([]);
+    director.trigger('event:c', state, 5000);
+    expect(director.tick(5000 + LINE_GAP_MS, () => {})).toMatchObject([{ type: 'start', line: { id: 'c' } }]);
   });
 
   it('skips the current line and moves on after the gap', () => {

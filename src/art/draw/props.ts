@@ -127,37 +127,120 @@ export function drawPier(): PixelCanvas {
   return c;
 }
 
-/** Jammed counterweight in its alcove, with the bent retaining pin. */
+/**
+ * The counterweight's guide rails, painted ochre on their inner faces. Fresh
+ * scrapes run straight down them below the weight, with worn chevrons: the
+ * direction it is meant to travel. Anchor bottom-center.
+ */
+export function drawCounterweightRails(): PixelCanvas {
+  const c = new PixelCanvas(48, 64);
+  for (const x of [4, 40]) {
+    c.rect(x, 0, 4, 64, S.iron);
+    c.vline(x + 1, 0, 63, S.ironLift);
+    // Painted inner face.
+    const inner = x === 4 ? x + 3 : x;
+    c.vline(inner, 0, 63, S.ochreShade);
+    // Scrapes through the paint, bright metal, from the weight's seat down.
+    for (let y = 40; y < 62; y += 1) if (y % 5 !== 0) c.px(inner, y, S.porcelainBright);
+    c.vline(x + 2, 44, 58, S.porcelainShade);
+  }
+  // Downward chevrons scratched into the back wall between the rails.
+  for (const y0 of [50, 57]) {
+    for (let i = 0; i < 4; i += 1) {
+      c.px(20 + i, y0 + i, S.porcelainShade);
+      c.px(27 - i, y0 + i, S.porcelainShade);
+    }
+  }
+  // Base stop where the weight should come to rest.
+  c.rect(8, 60, 32, 4, S.inkLift);
+  c.hline(8, 39, 60, S.slateLift);
+  c.outline(P.ink);
+  return c;
+}
+
+/** The counterweight itself: a heavy slate block with a pin ear on its east side. */
 export function drawCounterweight(): PixelCanvas {
-  const c = new PixelCanvas(48, 56);
-  // Guide rails.
-  c.rect(4, 0, 4, 56, S.iron);
-  c.rect(40, 0, 4, 56, S.iron);
-  c.vline(5, 0, 55, S.ironLift);
-  c.vline(41, 0, 55, S.ironLift);
-  // Chain.
-  for (let y = 0; y < 18; y += 3) c.rect(22, y, 4, 2, S.slateLift);
-  // The weight.
-  c.rect(8, 16, 32, 34, P.slate);
-  c.rect(8, 16, 32, 4, S.slateLift);
-  c.rect(10, 22, 28, 26, S.slateDeep);
+  const c = new PixelCanvas(34, 36);
+  c.rect(1, 2, 32, 34, P.slate);
+  c.rect(1, 2, 32, 4, S.slateLift);
+  c.rect(3, 8, 28, 26, S.slateDeep);
   for (const [x, y] of [
-    [12, 24],
-    [34, 24],
-    [12, 44],
-    [34, 44],
+    [5, 10],
+    [27, 10],
+    [5, 30],
+    [27, 30],
   ] as const)
     c.rect(x, y, 2, 2, S.porcelainShade);
-  // Scraped paint showing the direction of travel.
-  c.vline(16, 26, 42, P.ochre, 0.8);
-  c.vline(17, 28, 40, P.ochre, 0.5);
-  c.px(16, 25, P.ochre);
-  c.px(15, 26, P.ochre);
-  c.px(17, 26, P.ochre);
-  // Bent retaining pin.
-  c.rect(40, 30, 6, 3, P.coral);
-  c.px(46, 29, P.coral);
-  c.px(47, 28, P.coral);
+  // Shackle for the chain.
+  c.rect(14, 0, 6, 3, S.ironLift);
+  c.px(16, 1, S.abyss);
+  c.px(17, 1, S.abyss);
+  // Scrapes on its face where it rubbed the rails on the way down.
+  c.vline(8, 12, 28, P.ochre, 0.7);
+  c.vline(25, 14, 26, P.ochre, 0.5);
+  // Pin ear.
+  c.rect(30, 14, 3, 6, S.ironLift);
+  c.px(31, 16, S.abyss);
+  c.outline(P.ink);
+  return c;
+}
+
+/** The bent retaining pin, coral so it reads as the thing to look at. */
+export function drawPin(): PixelCanvas {
+  const c = new PixelCanvas(12, 7);
+  c.rect(1, 3, 7, 2, P.coral);
+  c.hline(1, 7, 3, S.porcelainBright, 0.5);
+  c.px(8, 2, P.coral);
+  c.px(9, 1, P.coral);
+  c.px(10, 1, S.coralDeep);
+  c.rect(0, 2, 2, 4, S.coralDeep);
+  c.outline(P.ink);
+  return c;
+}
+
+/**
+ * The winch's mounting bracket, drawn over the winch: an iron crescent shoe
+ * the size of the spool. Shown empty after the salvage ending.
+ */
+export function drawWinchBracket(): PixelCanvas {
+  const c = new PixelCanvas(40, 34);
+  const cx = 20;
+  const cy = 19;
+  // Bolted plate across the drum.
+  c.rect(11, 14, 18, 11, S.inkLift);
+  for (const [x, y] of [
+    [12, 15],
+    [27, 15],
+    [12, 23],
+    [27, 23],
+  ] as const)
+    c.px(x, y, S.porcelainBright);
+  // The empty crescent shoe: polished where the spool sat.
+  for (let a = 1.7; a < 4.6; a += 0.05) {
+    c.px(cx + Math.cos(a) * 8.6, cy + Math.sin(a) * 8.6, S.ironLift);
+    c.px(cx + Math.cos(a) * 7.6, cy + Math.sin(a) * 7.6, S.porcelainShade);
+  }
+  c.ellipse(cx, cy, 2, 2, S.abyss);
+  c.px(cx - 6, cy + 1, S.porcelainBright);
+  c.outline(P.ink);
+  return c;
+}
+
+/**
+ * Alliance: a sheave set in a stone collar in the ground. The bridge line
+ * runs over it and down to the gallery. Floor layer, anchor bottom-center.
+ */
+export function drawSheave(): PixelCanvas {
+  const c = new PixelCanvas(30, 20);
+  c.ellipse(15, 11, 14, 8, S.dirtDeep);
+  c.ellipse(15, 10, 12, 7, S.porcelainShade);
+  c.ellipse(15, 10, 10, 5.5, S.slateDeep);
+  c.ellipse(15, 10, 8, 4, S.abyss);
+  // The wheel, edge-on, with a bright rim.
+  c.rect(9, 7, 12, 4, S.iron);
+  c.hline(9, 20, 7, S.ironLift);
+  c.hline(10, 19, 6, S.porcelainBright);
+  c.rect(14, 5, 2, 7, S.slateLift);
   c.outline(P.ink);
   return c;
 }

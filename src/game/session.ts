@@ -9,7 +9,10 @@ import { WorldStore, createInitialState } from '../core/state';
 import { VoiceDirector } from '../core/voice/director';
 import { SPEAKERS, VOICE_LINES } from '../core/voice/lines';
 import type { Viewport } from '../core/viewport';
+import { ensureSafePosition } from '../core/safety';
+import { EndCard } from '../ui/endCard';
 import { Hud } from '../ui/hud';
+import { TalkController } from './talk';
 
 /**
  * Everything that outlives a room scene: world state, saving, voice playback,
@@ -23,15 +26,21 @@ export class GameSession {
   readonly hud: Hud;
   readonly loadResult: LoadResult;
 
+  readonly talk: TalkController;
+  private readonly endCard: EndCard;
+
   /** Voice clock in ms. Advances only while the room scene runs, so pause holds lines. */
   private voiceClock = 0;
   private pausedFlag = false;
   private pauseListeners = new Set<(paused: boolean) => void>();
   private newGameListeners = new Set<() => void>();
+  private triggerListeners = new Set<(trigger: string) => void>();
 
   /** Live data the room scene publishes for the debug hook. */
   explorer: ExplorerSim | null = null;
   tender: TenderSim | null = null;
+  /** The camp's bridge works, while the camp is the room. */
+  works: { readonly playing: string | null } | null = null;
   grapple: Grapple | null = null;
   prompt: string | null = null;
   transitioning = false;
@@ -54,9 +63,44 @@ export class GameSession {
       const raw = storage.getItem(SAVE_KEY);
       if (raw !== null) storage.setItem(`${SAVE_KEY}.unreadable`, raw);
     }
-    this.store = new WorldStore(this.loadResult.ok ? this.loadResult.state : createInitialState());
+    const initial = this.loadResult.ok ? this.loadResult.state : createInitialState();
+    // A reload restores a safe position (never over water or inside a solid).
+    ensureSafePosition(initial);
+    this.store = new WorldStore(initial);
     this.store.subscribe(() => this.refreshCarrying());
     this.refreshCarrying();
+
+    this.talk = new TalkController(
+      {
+        store: this.store,
+        save: () => this.save(),
+        holdVoice: () => {
+          this.director.hold(this.voiceClock);
+          this.audio.stop();
+          this.hud.hideSubtitle();
+        },
+        releaseVoice: () => this.director.release(this.voiceClock),
+        speak: (line) => {
+          this.store.update((s) => {
+            s.voicePlayed[line.id] = (s.voicePlayed[line.id] ?? 0) + 1;
+          });
+          this.audio.play(line);
+        },
+        stopVoice: () => this.audio.stop(),
+      },
+      this.hud.element,
+    );
+    this.talk.onOpenChange((open) => {
+      this.hud.setTalking(open);
+      if (open) {
+        this.prompt = null;
+        this.hud.setPrompt(null);
+      }
+    });
+    this.endCard = new EndCard(this.hud.element, {
+      onKeepExploring: () => this.closeEndCard(),
+      onNewGame: () => this.newGame(),
+    });
 
     window.addEventListener('keydown', this.onKeyDown);
     window.addEventListener('pointerdown', this.unlockAudio);
@@ -67,18 +111,60 @@ export class GameSession {
     return this.pausedFlag;
   }
 
+  /** The world is stopped: the pause menu or the end card is up. */
+  get halted(): boolean {
+    return this.pausedFlag || this.endCard.open;
+  }
+
+  get endCardOpen(): boolean {
+    return this.endCard.open;
+  }
+
   get voiceTime(): number {
     return this.voiceClock;
   }
 
-  /** Send a trigger (zone:, interact:, event:) to the voice director. */
+  /** Send a trigger (zone:, event:) to the voice director and to room features. */
   emit(trigger: string): void {
     this.director.trigger(trigger, this.store.get(), this.voiceClock);
+    for (const listener of this.triggerListeners) listener(trigger);
+  }
+
+  /** Stop the line playing and drop queued ones (the world just changed under them). */
+  cutVoice(): void {
+    this.director.hold(this.voiceClock);
+    this.director.release(this.voiceClock);
+    this.audio.stop();
+    this.hud.hideSubtitle();
+  }
+
+  onTrigger(listener: (trigger: string) => void): () => void {
+    this.triggerListeners.add(listener);
+    return () => this.triggerListeners.delete(listener);
+  }
+
+  /** The end card, over a stopped world. Play continues after it. */
+  showEndCard(summary: string): void {
+    if (this.endCard.open) return;
+    const wasHalted = this.halted;
+    this.endCard.show(summary);
+    if (!wasHalted) this.notifyHalted();
+  }
+
+  private closeEndCard(): void {
+    if (!this.endCard.open) return;
+    this.endCard.hide();
+    if (!this.halted) this.notifyHalted();
+  }
+
+  private notifyHalted(): void {
+    for (const listener of this.pauseListeners) listener(this.halted);
   }
 
   /** Called every frame by the running room scene. */
   tick(dtMs: number): void {
     this.voiceClock += dtMs;
+    this.talk.update(dtMs);
     const events = this.director.tick(this.voiceClock, (line) => {
       this.store.update((s) => {
         s.voicePlayed[line.id] = (s.voicePlayed[line.id] ?? 0) + 1;
@@ -113,11 +199,13 @@ export class GameSession {
 
   setPaused(paused: boolean): void {
     if (paused === this.pausedFlag) return;
+    const wasHalted = this.halted;
     this.pausedFlag = paused;
     this.hud.setPaused(paused);
-    for (const listener of this.pauseListeners) listener(paused);
+    if (this.halted !== wasHalted) this.notifyHalted();
   }
 
+  /** Called with true when the world stops (pause or end card) and false when it runs again. */
   onPause(listener: (paused: boolean) => void): () => void {
     this.pauseListeners.add(listener);
     return () => this.pauseListeners.delete(listener);
@@ -130,12 +218,16 @@ export class GameSession {
 
   newGame(): void {
     if (this.storage) clearSave(this.storage);
+    this.talk.close();
     this.director.reset();
     this.audio.stop();
     this.hud.hideSubtitle();
+    this.hud.setCue(null);
     this.store.replace(createInitialState());
     this.lastRoomTitle = null;
+    this.endCard.hide();
     this.setPaused(false);
+    this.notifyHalted();
     for (const listener of this.newGameListeners) listener();
   }
 
@@ -156,6 +248,16 @@ export class GameSession {
 
   private readonly onKeyDown = (event: KeyboardEvent): void => {
     this.audio.unlock();
+    if (!this.pausedFlag && this.endCard.open) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        this.closeEndCard();
+      } else {
+        this.endCard.handleKey(event);
+      }
+      return;
+    }
+    if (!this.pausedFlag && this.talk.handleKey(event)) return;
     if (event.key === 'Escape') {
       event.preventDefault();
       this.setPaused(!this.pausedFlag);

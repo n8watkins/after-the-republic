@@ -7,6 +7,7 @@ import {
   createSpool,
   holdSpool,
   isLatched,
+  latchNow,
   planCast,
   reelSpool,
   releaseSpool,
@@ -73,9 +74,24 @@ export const TENDER = {
   rewindPauseMs: 500,
   /** Explorer body radius for the spool to strike, around feet minus 6 px. */
   strikeRadius: 11,
+
+  // The peaceful route: freeing the counterweight.
+  /** Once agreed, how long the explorer stands at the pin before the line goes slack. */
+  offerDelayMs: 1100,
+  /** The slack interval: the pin can be pulled while it lasts. */
+  slackMs: 3400,
+  /** How far the slab sags while the line is slack (stays walkable). */
+  slackDrift: 6,
+  /** After the pin is out: the counterweight settles before the tender lets go. */
+  handoverMs: 1400,
+  /**
+   * The surface cable's end, at the foot of the north wall by the channel:
+   * the tender latches onto it once the counterweight holds the road.
+   */
+  surface: { id: 'surface-line', x: 592, y: 108 },
 } as const;
 
-export type TenderMode = 'working' | 'hostile' | 'defeated';
+export type TenderMode = 'working' | 'hostile' | 'defeated' | 'allied';
 
 export type TenderPhase =
   // Working: the slab is loose, aiming, line out and reeling, holding, slipping, letting go.
@@ -85,6 +101,15 @@ export type TenderPhase =
   | 'hold'
   | 'slip'
   | 'release'
+  // Working, once the explorer proposed freeing the counterweight: holding
+  // the slab and waiting for them at the pin, then the slack interval.
+  | 'offer'
+  | 'slack-offer'
+  // Allied: the counterweight takes the load, the tender lets go of the slab,
+  // casts to the surface cable and drives it.
+  | 'handover'
+  | 'reconnect'
+  | 'drive'
   // Hostile: winding the spool in, then brace, mark the lane, launch, rewind.
   | 'ready'
   | 'brace'
@@ -107,6 +132,10 @@ export interface TenderSaved {
   health: number;
   warned: boolean;
   defeated: boolean;
+  /** The counterweight was freed together (outcome alliance). */
+  allied: boolean;
+  /** The tender agreed to slacken its line for the pin. */
+  offered: boolean;
 }
 
 export interface Lane {
@@ -139,9 +168,17 @@ export interface TenderSim {
   cycle: number;
   greeted: boolean;
   lastSwingId: number;
+  /** It agreed to slacken its line when the explorer is at the pin. */
+  offered: boolean;
+  /** How long the explorer has stood at the pin during the offer. */
+  atPinMs: number;
+  /** The counterweight holds the slab: a crossing for good, without the tender. */
+  slabHeld: boolean;
   /** Counters for tests and the debug hook. */
   hitsTaken: number;
   launches: number;
+  slackOffers: number;
+  nudges: number;
 }
 
 export interface TenderInput {
@@ -154,10 +191,19 @@ export interface TenderInput {
   onSlab: boolean;
   /** What stops a spool: walls, cover, props. Not the tender itself. */
   blockers: readonly Rect[];
+  /** Explorer stands at the counterweight's pin. */
+  atPin?: boolean;
+  /** Explorer pulls the pin this step (pressed E at it). */
+  pullPin?: boolean;
 }
 
 export type TenderEvent =
   | { type: 'greet' }
+  | { type: 'slack-start' }
+  | { type: 'slack-missed' }
+  | { type: 'pin-pulled' }
+  | { type: 'reconnected' }
+  | { type: 'nudged' }
   | { type: 'hit'; health: number }
   | { type: 'threat' }
   | { type: 'hostile' }
@@ -187,27 +233,35 @@ function idleLook(home: Vec): Vec {
 
 export function createTender(setup: TenderSetup, saved: TenderSaved): TenderSim {
   const defeated = saved.defeated || saved.health <= 0;
+  const allied = saved.allied && !defeated;
   const t: TenderSim = {
     setup,
-    mode: defeated ? 'defeated' : 'working',
-    phase: defeated ? 'wreck' : 'adrift',
+    mode: defeated ? 'defeated' : allied ? 'allied' : 'working',
+    phase: defeated ? 'wreck' : allied ? 'drive' : 'adrift',
     phaseMs: 0,
     health: defeated ? 0 : Math.min(TENDER.maxHealth, Math.max(1, saved.health)),
     warned: saved.warned,
     warnMs: 0,
     facing: 1,
     look: idleLook(setup.home),
-    drift: defeated ? TENDER.sunkDrift : TENDER.driftOut,
+    drift: defeated ? TENDER.sunkDrift : allied ? 0 : TENDER.driftOut,
     spool: createSpool({ x: 0, y: 0 }),
     lane: null,
     outOfContactMs: 0,
     cycle: 0,
     greeted: false,
     lastSwingId: 0,
+    offered: saved.offered && !defeated,
+    atPinMs: 0,
+    slabHeld: allied,
     hitsTaken: 0,
     launches: 0,
+    slackOffers: 0,
+    nudges: 0,
   };
   t.spool = createSpool(mountPoint(t));
+  // After the alliance it is found already on the surface cable.
+  if (allied) latchNow(t.spool, TENDER.surface);
   return t;
 }
 
@@ -217,8 +271,12 @@ export function slabRect(t: TenderSim): Rect {
   return { x: l.x, y: l.y + Math.round(t.drift), w: l.w, h: l.h };
 }
 
-/** The slab is a crossing while the tender's line holds it in (or near) its lane. */
+/**
+ * The slab is a crossing while the tender's line holds it in (or near) its
+ * lane, and for good once the counterweight holds it.
+ */
 export function slabWalkable(t: TenderSim): boolean {
+  if (t.slabHeld) return t.drift <= TENDER.slipDrift + 0.5;
   return (
     t.mode === 'working' &&
     isLatched(t.spool) &&
@@ -228,7 +286,38 @@ export function slabWalkable(t: TenderSim): boolean {
 }
 
 export function tenderSaved(t: TenderSim): TenderSaved {
-  return { health: t.health, warned: t.warned, defeated: t.mode === 'defeated' };
+  return { health: t.health, warned: t.warned, defeated: t.mode === 'defeated', allied: t.mode === 'allied', offered: t.offered };
+}
+
+/** The slack interval is open: the pin can be pulled now. */
+export function slackOpen(t: TenderSim): boolean {
+  return t.mode === 'working' && t.phase === 'slack-offer';
+}
+
+/** Fraction of the slack interval left, 1 to 0 (0 when closed). */
+export function slackLeft(t: TenderSim): number {
+  return slackOpen(t) ? Math.max(0, 1 - t.phaseMs / TENDER.slackMs) : 0;
+}
+
+/**
+ * The explorer proposed freeing the counterweight and it agreed. From the
+ * next time it holds the slab, it waits for them at the pin.
+ */
+export function proposeOffer(t: TenderSim): boolean {
+  if (t.mode === 'defeated' || t.mode === 'allied' || t.offered) return false;
+  t.offered = true;
+  return true;
+}
+
+/**
+ * "I need the spool anyway": the same one warning a first hit gives, without
+ * the hit. Already warned, it changes nothing (the next hit starts the fight).
+ */
+export function warnTender(t: TenderSim): TenderEvent[] {
+  if (t.mode !== 'working' || t.warned) return [];
+  t.warned = true;
+  t.warnMs = TENDER.warnMs;
+  return [{ type: 'threat' }];
 }
 
 function setPhase(t: TenderSim, phase: TenderPhase): void {
@@ -295,6 +384,13 @@ export function stepTender(t: TenderSim, input: TenderInput, dtMs: number): Tend
   // A swing on the tender lands at any time; each swing counts once.
   if (input.swing && input.swing.id !== t.lastSwingId && swingHitsRect(input.swing.arc, TENDER.hurtbox)) {
     t.lastSwingId = input.swing.id;
+    if (t.mode === 'allied') {
+      // A friend now: a mild word, no damage, never a fight.
+      t.nudges += 1;
+      events.push({ type: 'nudged' });
+      stepAllied(t, input, dtMs, events);
+      return events;
+    }
     t.health -= 1;
     t.hitsTaken += 1;
     events.push({ type: 'hit', health: Math.max(0, t.health) });
@@ -317,6 +413,11 @@ export function stepTender(t: TenderSim, input: TenderInput, dtMs: number): Tend
   if (t.mode === 'working' && !t.greeted && !t.warned && near < TENDER.greetRange) {
     t.greeted = true;
     events.push({ type: 'greet' });
+  }
+
+  if (t.mode === 'allied') {
+    stepAllied(t, input, dtMs, events);
+    return events;
   }
 
   // Facing: toward the water while working, toward the explorer otherwise,
@@ -365,6 +466,12 @@ function stepWorking(t: TenderSim, input: TenderInput, dtMs: number, pull: numbe
       }
       break;
     case 'hold':
+      // Agreed to the pin: from now on it holds and waits for the explorer there.
+      if (t.offered && !input.onSlab) {
+        t.atPinMs = 0;
+        setPhase(t, 'offer');
+        break;
+      }
       if (t.phaseMs >= TENDER.holdMs) {
         t.cycle += 1;
         // Every other time it lets go and casts again, so a player who missed
@@ -393,9 +500,79 @@ function stepWorking(t: TenderSim, input: TenderInput, dtMs: number, pull: numbe
       t.drift = approach(t.drift, TENDER.driftOut, driftStep);
       if (t.spool.phase === 'stowed' && t.drift >= TENDER.driftOut) setPhase(t, 'aim');
       break;
+    case 'offer':
+      // Holding, waiting for the explorer to stand at the pin (never during a warning).
+      t.atPinMs = input.atPin && t.warnMs <= 0 ? t.atPinMs + dtMs : 0;
+      if (t.atPinMs >= TENDER.offerDelayMs) {
+        slackenSpool(t.spool);
+        t.slackOffers += 1;
+        setPhase(t, 'slack-offer');
+        events.push({ type: 'slack-start' });
+      }
+      break;
+    case 'slack-offer': {
+      const p = Math.min(1, t.phaseMs / TENDER.slipMs);
+      t.drift = TENDER.slackDrift * (1 - (1 - p) * (1 - p));
+      if (input.pullPin && input.atPin) {
+        pinPulled(t, events);
+      } else if (t.phaseMs >= TENDER.slackMs) {
+        // Missed it: no harm done. Take the line back up and offer again.
+        for (const e of reelSpool(t.spool)) events.push({ type: 'spool', event: e });
+        setPhase(t, 'cast');
+        events.push({ type: 'slack-missed' });
+      }
+      break;
+    }
     default:
       // A hostile phase left over (cannot happen); restart the routine.
       setPhase(t, 'aim');
+  }
+}
+
+/** The pin is out: the counterweight takes the slab's load and the tender is free. */
+function pinPulled(t: TenderSim, events: TenderEvent[]): void {
+  t.mode = 'allied';
+  t.slabHeld = true;
+  t.offered = false;
+  t.warnMs = 0;
+  setPhase(t, 'handover');
+  events.push({ type: 'pin-pulled' });
+}
+
+function stepAllied(t: TenderSim, input: TenderInput, dtMs: number, events: TenderEvent[]): void {
+  // The counterweight draws the slab home and keeps it there.
+  t.drift = approach(t.drift, 0, (TENDER.driftOut / TENDER.driftOutMs) * dtMs);
+  t.facing = 1;
+  const spoolStep = stepSpool(t.spool, dtMs, mountPoint(t));
+  for (const e of spoolStep.events) events.push({ type: 'spool', event: e });
+
+  switch (t.phase) {
+    case 'handover':
+      // Let go of the slab once the weight has it.
+      if (t.phaseMs >= TENDER.handoverMs && isLatched(t.spool) && t.spool.anchorId === t.setup.anchor.id) {
+        releaseSpool(t.spool);
+      }
+      if (t.phaseMs >= TENDER.handoverMs && t.spool.phase === 'stowed') setPhase(t, 'reconnect');
+      break;
+    case 'reconnect':
+      if (t.spool.phase === 'stowed' && t.phaseMs >= TENDER.aimMs) {
+        const surface = TENDER.surface;
+        const plan = planCast(mountPoint(t), surface, [surface], input.blockers);
+        for (const e of fireSpool(t.spool, plan)) events.push({ type: 'spool', event: e });
+        t.launches += 1;
+        t.phaseMs = 0;
+      } else if (t.spool.phase === 'reeling' && t.spool.anchorId === TENDER.surface.id) {
+        holdSpool(t.spool);
+        setPhase(t, 'drive');
+        events.push({ type: 'reconnected' });
+      }
+      break;
+    case 'drive':
+      // On the surface cable for good. Back on it if it ever came loose.
+      if (!isLatched(t.spool)) setPhase(t, 'reconnect');
+      break;
+    default:
+      setPhase(t, 'reconnect');
   }
 }
 

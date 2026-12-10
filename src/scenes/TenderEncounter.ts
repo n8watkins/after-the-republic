@@ -3,23 +3,30 @@ import type { SfxName } from '../audio/sfx';
 import { nearestBank, spoolBlockers, walkSolids, waterUnder } from '../core/crossing';
 import { attackArc, isInvulnerable, type ExplorerSim } from '../core/explorer';
 import { distance, type Rect, type Vec } from '../core/geometry';
-import type { RoomDef } from '../core/rooms/types';
+import { RIG } from '../core/rig';
+import type { Interactable, RoomDef } from '../core/rooms/types';
 import { SPOOL, type SpoolEvent } from '../core/spool';
-import { recordTender, tenderSavedFrom } from '../core/state';
+import { commitAlliance, recordTender, tenderSavedFrom } from '../core/state';
 import {
   TENDER,
   calmTender,
   createTender,
+  proposeOffer,
   slabRect,
   slabWalkable,
+  slackLeft,
+  slackOpen,
   stepTender,
   tenderSaved,
   tenderSetupFor,
+  warnTender,
   type TenderEvent,
   type TenderSim,
 } from '../core/tender';
 import type { GameSession } from '../game/session';
+import type { RoomFeature } from './feature';
 import { FEEL, type Feel } from './feel';
+import { RigView } from './views/rigView';
 import { TenderView } from './views/tenderView';
 
 /** Time between ratchet clicks while the reel turns. */
@@ -29,14 +36,20 @@ const CAMERA_LEAD_MAX = 230;
 
 /**
  * Wires the tender's rules (src/core/tender.ts) to the room: input from the
- * explorer, voice lines, sounds, feel, saving, and the slab as a crossing.
+ * explorer, voice lines, sounds, feel, saving, the slab as a crossing, the
+ * conversation's effects, and the counterweight's pin.
  */
-export class TenderEncounter {
+export class TenderEncounter implements RoomFeature {
   readonly sim: TenderSim;
   private readonly view: TenderView;
+  private readonly rig: RigView;
   private readonly tenderBlockers: Rect[];
   private readonly explorerBlockers: Rect[];
+  private readonly pin: Interactable | null;
   private reelClickMs = 0;
+  private pullQueued = false;
+  private lastExplorer: ExplorerSim | null = null;
+  readonly dispose: () => void;
 
   constructor(
     scene: Phaser.Scene,
@@ -50,8 +63,37 @@ export class TenderEncounter {
     const anchorIds = room.anchors.map((a) => a.id);
     this.tenderBlockers = spoolBlockers(room.colliders, anchorIds);
     this.explorerBlockers = spoolBlockers(room.colliders, anchorIds, [TENDER.collider]);
+    this.pin = room.interactables.find((i) => i.id === RIG.pinId) ?? null;
+    this.rig = new RigView(scene, this.sim.slabHeld);
     this.view = new TenderView(scene);
     this.view.update(this.sim, 0);
+    this.rig.update(this.sim, 0);
+    // What the explorer says in conversation reaches the machine.
+    this.dispose = session.talk.onEvent((name) => {
+      if (name === 'proposed') proposeOffer(this.sim);
+      if (name === 'threaten') for (const e of warnTender(this.sim)) this.handle(e, this.lastExplorer);
+    });
+  }
+
+  /** Talk only while it is calm (working and not warning, or allied); pull the pin only while slack. */
+  promptFor(i: Interactable): string | null | undefined {
+    if (i.kind === 'talk') {
+      const t = this.sim;
+      const calm = (t.mode === 'working' && t.warnMs <= 0) || t.mode === 'allied';
+      return calm ? undefined : null;
+    }
+    if (i.id === RIG.pinId && slackOpen(this.sim)) return 'Pull the pin';
+    return undefined;
+  }
+
+  interact(i: Interactable): boolean {
+    if (i.id !== RIG.pinId || !slackOpen(this.sim)) return false;
+    this.pullQueued = true;
+    return true;
+  }
+
+  private atPin(ex: Vec): boolean {
+    return this.pin !== null && distance(ex, this.pin) <= this.pin.radius;
   }
 
   /** What the explorer's feet collide with this frame. */
@@ -89,6 +131,7 @@ export class TenderEncounter {
    * @param reeling the explorer is being reeled by their own spool (over water is fine)
    */
   update(dtMs: number, ex: ExplorerSim, reeling: boolean): void {
+    this.lastExplorer = ex;
     const wasWalkable = slabWalkable(this.sim);
     const slabYBefore = slabRect(this.sim).y;
     const onSlab = wasWalkable && waterUnder(ex, this.room.colliders) !== null;
@@ -102,9 +145,12 @@ export class TenderEncounter {
         swing: arc ? { id: ex.attacks, arc } : null,
         onSlab,
         blockers: this.tenderBlockers,
+        atPin: this.atPin(ex),
+        pullPin: this.pullQueued,
       },
       dtMs,
     );
+    this.pullQueued = false;
 
     // Ride the slab as it slips and is reeled back into its lane.
     if (onSlab && slabWalkable(this.sim)) ex.y += slabRect(this.sim).y - slabYBefore;
@@ -130,11 +176,15 @@ export class TenderEncounter {
       this.reelClickMs = 0;
     }
     this.view.update(this.sim, dtMs);
+    this.rig.update(this.sim, dtMs);
+    // The slack interval, readable without sound: a big cue with time draining.
+    this.session.hud.setCue(slackOpen(this.sim) ? 'Pull the pin' : null, slackLeft(this.sim));
   }
 
-  /** Draw only (hit stop): the tender holds still, its lamp keeps blinking. */
+  /** Draw only (hit stop, or a conversation): the tender and its routine hold still. */
   hold(): void {
     this.view.update(this.sim, 0);
+    this.rig.update(this.sim, 0);
   }
 
   private persist(): void {
@@ -151,6 +201,35 @@ export class TenderEncounter {
     switch (e.type) {
       case 'greet':
         this.session.emit('event:tender.first-greeting');
+        break;
+      case 'slack-start':
+        this.play('stow', ex);
+        this.session.emit('event:tender.slack-interval');
+        break;
+      case 'slack-missed':
+        this.session.emit('event:tender.slack-missed');
+        break;
+      case 'pin-pulled': {
+        // The alliance, saved as one step with where the explorer stands.
+        const at = ex ? { x: ex.x, y: ex.y } : { x: this.pin?.x ?? 0, y: this.pin?.y ?? 0 };
+        this.session.store.update((s) => commitAlliance(s, at));
+        this.session.save();
+        this.rig.pull();
+        this.play('clank', ex);
+        this.play('wreck', ex);
+        this.feel.shake(FEEL.launchShake);
+        // "Now. Easy ... there." is done with: the tender answers the pull at once.
+        this.session.cutVoice();
+        this.session.emit('event:tender.pin-pulled');
+        break;
+      }
+      case 'reconnected':
+        this.play('taut', ex);
+        break;
+      case 'nudged':
+        this.play('clank', ex);
+        this.view.jolt();
+        this.session.emit('event:tender.nudged');
         break;
       case 'hit': {
         this.play('hit', ex);
