@@ -17,6 +17,10 @@ import {
  * endings at camp and the end card. Set ATR_SCREENSHOTS=<folder> to save a
  * frame of each beat, and ATR_VIEWPORT=1024x640 to play at another size.
  */
+/*
+ * Waits on voice lines are generous: frames are capped at 50 ms of game
+ * time, so on a slow CI runner (10 fps or so) game time runs at half speed.
+ */
 const shots = process.env.ATR_SCREENSHOTS;
 const viewport = process.env.ATR_VIEWPORT?.match(/^(\d+)x(\d+)$/);
 if (viewport) test.use({ viewport: { width: Number(viewport[1]), height: Number(viewport[2]) } });
@@ -46,7 +50,7 @@ async function reload(page: Page): Promise<void> {
 
 /** Wait for the line to finish typing, then pick a reply by its text with the number key. */
 async function reply(page: Page, text: string): Promise<void> {
-  await expect.poll(async () => (await talk(page))?.revealed, { timeout: 5000 }).toBe(true);
+  await expect.poll(async () => (await talk(page))?.revealed, { timeout: 10_000 }).toBe(true);
   const t = await talk(page);
   const i = t?.choices.indexOf(text) ?? -1;
   if (i < 0) throw new Error(`no reply "${text}" in ${JSON.stringify(t?.choices)}`);
@@ -63,7 +67,7 @@ async function crossToFarShore(page: Page): Promise<void> {
   await walkTo(page, 570, 226);
   await walkTo(page, 700, 226);
   await page.keyboard.down('d');
-  await page.waitForFunction(() => window.__atr?.endCardOpen() === true, null, { timeout: 5000 }).finally(() => page.keyboard.up('d'));
+  await page.waitForFunction(() => window.__atr?.endCardOpen() === true, null, { timeout: 10_000 }).finally(() => page.keyboard.up('d'));
 }
 
 async function walkToTender(page: Page): Promise<void> {
@@ -85,7 +89,7 @@ test('conversation by keyboard only: open, choose, skip, Esc; the routine pauses
   await waitForTender(page, (t) => t.spool.phase === 'flying' || t.spool.phase === 'reeling');
   await walkToTender(page);
   // Let the first greeting play out, then talk.
-  await expect.poll(() => subtitle(page), { timeout: 8000 }).toBeNull();
+  await expect.poll(() => subtitle(page), { timeout: 16_000 }).toBeNull();
   await pressInteract(page, 'Talk');
   await expect.poll(async () => (await talk(page))?.id).toBe('tender');
   const opened = await talk(page);
@@ -184,7 +188,7 @@ test('the alliance route from camp to the end card, with reloads along the way',
 
   // Talk before investigating: no proposal yet.
   await walkToTender(page);
-  await expect.poll(() => subtitle(page), { timeout: 8000 }).toBeNull();
+  await expect.poll(() => subtitle(page), { timeout: 16_000 }).toBeNull();
   await pressInteract(page, 'Talk');
   await reply(page, 'What are you doing?');
   await reply(page, 'Leave.');
@@ -195,7 +199,7 @@ test('the alliance route from camp to the end card, with reloads along the way',
   await pressInteract(page, 'Inspect the pin');
   await expect.poll(async () => (await talk(page))?.id).toBe('note.pin');
   expect((await talk(page))?.text).toMatch(/scrapes in the paint run straight down/);
-  await expect.poll(async () => (await talk(page))?.revealed, { timeout: 8000 }).toBe(true);
+  await expect.poll(async () => (await talk(page))?.revealed, { timeout: 16_000 }).toBe(true);
   await snap(page, 'note-pin');
   await page.keyboard.press('Enter');
   await expect.poll(() => talk(page)).toBeNull();
@@ -225,7 +229,7 @@ test('the alliance route from camp to the end card, with reloads along the way',
   expect(await page.evaluate(() => window.__atr?.prompt())).toBe('Pull the pin');
   await snap(page, 'slack');
   await waitForTender(page, (t) => !t.slackOpen, 8000);
-  await expect.poll(() => subtitle(page), { timeout: 6000 }).toBe('Taking it back up. Again, when I say.');
+  await expect.poll(() => subtitle(page), { timeout: 12_000 }).toBe('Taking it back up. Again, when I say.');
   expect(await page.evaluate(() => window.__atr?.cue())).toBeNull();
   expect((await tender(page)).mode).toBe('working');
 
@@ -234,7 +238,7 @@ test('the alliance route from camp to the end card, with reloads along the way',
   await page.waitForTimeout(400);
   await pressInteract(page, 'Pull the pin');
   await expect.poll(async () => (await state(page))?.outcome).toBe('alliance');
-  await expect.poll(() => subtitle(page), { timeout: 6000 }).toBe('There. The weight holds the road now. My line can go to the surface.');
+  await expect.poll(() => subtitle(page), { timeout: 12_000 }).toBe('There. The weight holds the road now. My line can go to the surface.');
   await page.waitForTimeout(600);
   await snap(page, 'pin-pulled');
   const allied = await waitForTender(page, (t) => t.phase === 'drive', 15_000);
@@ -264,14 +268,14 @@ test('the alliance route from camp to the end card, with reloads along the way',
   // Reload in the middle of it: no second haul, the line still plays once.
   await reload(page);
   expect(await page.evaluate(() => window.__atr?.campScene())).toBeNull();
-  await expect.poll(async () => (await state(page))?.voicePlayed['rigger.alliance-return'], { timeout: 8000 }).toBe(1);
-  await expect.poll(() => subtitle(page), { timeout: 8000 }).toBeNull();
+  await expect.poll(async () => (await state(page))?.voicePlayed['rigger.alliance-return'], { timeout: 16_000 }).toBe(1);
+  await expect.poll(() => subtitle(page), { timeout: 16_000 }).toBeNull();
   await snap(page, 'camp-alliance');
 
   // The rigger's ordinary greeting has changed.
   await walkTo(page, 420, 340);
   await walkTo(page, 420, 290);
-  await expect.poll(() => subtitle(page), { timeout: 5000 }).toBe('Still pulling back, now and then. Like someone saying hello.');
+  await expect.poll(() => subtitle(page), { timeout: 10_000 }).toBe('Still pulling back, now and then. Like someone saying hello.');
 
   // Across the bridge: the end card, once.
   await walkTo(page, 570, 290);
@@ -327,7 +331,7 @@ test('the salvage route from a post-fight save to the end card, with a reload mi
   expect((await explorer(page)).y).toBe(at.y);
   await page.waitForTimeout(1200);
   await snap(page, 'camp-salvage-haul');
-  await expect.poll(() => subtitle(page), { timeout: 5000 }).toBe("That'll hold. Where'd you find a spool with a coat of fresh paint?");
+  await expect.poll(() => subtitle(page), { timeout: 10_000 }).toBe("That'll hold. Where'd you find a spool with a coat of fresh paint?");
 
   // Reload mid-haul: the bridge is in place, one spool, nothing to mount, the line once.
   await reload(page);
@@ -338,7 +342,7 @@ test('the salvage route from a post-fight save to the end card, with a reload mi
   await page.waitForTimeout(400);
   expect(await page.evaluate(() => window.__atr?.prompt())).not.toBe('Mount the spool on the winch');
   expect((await state(page))?.voicePlayed['rigger.salvage-return']).toBe(1);
-  await expect.poll(() => subtitle(page), { timeout: 8000 }).toBeNull();
+  await expect.poll(() => subtitle(page), { timeout: 16_000 }).toBeNull();
   await snap(page, 'camp-salvage');
 
   // The rigger's greeting has changed.

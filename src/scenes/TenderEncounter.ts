@@ -218,6 +218,8 @@ export class TenderEncounter implements RoomFeature {
         this.play('clank', ex);
         this.play('wreck', ex);
         this.feel.shake(FEEL.launchShake);
+        // "Now. Easy ... there." is done with: the tender answers the pull at once.
+        this.session.cutVoice();
         this.session.emit('event:tender.pin-pulled');
         break;
       }
