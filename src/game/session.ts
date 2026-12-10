@@ -20,8 +20,8 @@ import { TalkController } from './talk';
 
 /** Read-only views of far bank state the room scene publishes for the debug hook. */
 export interface FarBankDebug {
-  /** The turning boom: its angle, and whether the line ahead of the explorer is clear for how long. */
-  sweep(): { angle: number; clearMs: number } | null;
+  /** The turning boom: its angle, and how long the line from the explorer to `to` stays clear of it, ms. */
+  sweep(to: { x: number; y: number }): { angle: number; clearMs: number };
   /** The allied tender on the far bank, if it is here. */
   companion(): { x: number; y: number; riding: boolean; walking: boolean; carries: number; gap: number | null } | null;
   /** Times the boom knocked the explorer back. */

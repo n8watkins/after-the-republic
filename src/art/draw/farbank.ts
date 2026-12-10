@@ -106,21 +106,28 @@ export function drawCapstan(): PixelCanvas {
 export function drawBoomPier(depth: number): PixelCanvas {
   const face = 10;
   const c = new PixelCanvas(48, depth + face);
-  // Top: ceramic slabs in courses, the edges chipped.
-  c.rect(0, 0, 48, depth, S.ironLift);
-  for (let y = 4; y < depth; y += 12) {
-    c.hline(1, 46, y, S.inkLift);
-    for (let x = (y / 12) % 2 === 0 ? 6 : 14; x < 46; x += 16) c.vline(x, y + 1, Math.min(depth - 1, y + 11), S.inkLift);
+  // Top: a dark iron housing, bolted plates, not a floor anyone stands on.
+  c.rect(0, 0, 48, depth, S.iron);
+  for (let y = 6; y < depth - 4; y += 18) {
+    c.hline(3, 44, y, S.inkLift);
+    for (const x of [6, 41]) c.rect(x, y + 3, 2, 2, S.porcelainShade);
   }
-  c.rect(2, 2, 44, depth - 4, S.slateLift, 0.35);
-  c.hline(0, 47, 0, S.porcelainShade);
-  c.vline(0, 0, depth - 1, S.porcelainShade);
+  c.vline(24, 2, depth - 3, S.inkLift);
+  c.hline(0, 47, 0, S.ironLift);
+  c.vline(0, 0, depth - 1, S.ironLift);
   c.vline(47, 0, depth - 1, S.inkLift);
   // Front face, wet at the waterline.
   c.rect(0, depth, 48, face, S.iron);
   c.hline(0, 47, depth, S.inkLift);
   for (let x = 5; x < 48; x += 9) c.vline(x, depth + 1, depth + face - 1, S.inkLift);
   c.rect(0, depth + face - 3, 48, 3, S.seaGlassDeep, 0.8);
+  // Coral warning chevrons along both ends that face the boom.
+  for (const y of [1, depth - 4]) {
+    for (let x = 2; x < 46; x += 6) {
+      c.rect(x, y, 3, 3, P.coral);
+      c.px(x + 3, y + 1, P.coral);
+    }
+  }
   c.outline(P.ink);
   return c;
 }

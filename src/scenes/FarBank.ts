@@ -93,14 +93,10 @@ export class FarBankFeature implements RoomFeature {
       if (t === 'zone:farbank.overlook' && !hasFlag(session.store.get(), FAR_FLAGS.overlookSeen)) this.showOverlook(true);
     });
     session.farbank = {
-      sweep: () => {
-        const g = session.grapple;
-        const ahead = g && g.spool.phase !== 'stowed' ? g.spool.tip : null;
-        return {
-          angle: sweepAngle(SWEEP, this.clock),
-          clearMs: ahead && session.explorer ? clearFor(SWEEP, this.clock, session.explorer, ahead) : 0,
-        };
-      },
+      sweep: (to) => ({
+        angle: sweepAngle(SWEEP, this.clock),
+        clearMs: session.explorer ? clearFor(SWEEP, this.clock, session.explorer, to) : 0,
+      }),
       companion: () =>
         this.companion
           ? {

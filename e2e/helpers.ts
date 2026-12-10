@@ -36,8 +36,10 @@ export function gallerySave(overrides: Record<string, unknown> = {}): Record<str
  */
 export async function bootWithSave(page: Page, state: Record<string, unknown>): Promise<void> {
   const flags = (state.flags ?? {}) as Record<string, boolean>;
-  const full = { outcome: flags['tender.defeated'] ? 'salvage' : 'none', ...state };
-  const raw = JSON.stringify({ version: 3, savedAt: '2026-12-10T00:00:00.000Z', state: full });
+  // Version 4: who is exploring (name, cloak, generation) and the bodies of the fallen.
+  const ex = { cloak: 'ochre', ...((state.explorer ?? {}) as Record<string, unknown>) };
+  const full = { outcome: flags['tender.defeated'] ? 'salvage' : 'none', generation: 1, bodies: [], ...state, explorer: ex };
+  const raw = JSON.stringify({ version: 4, savedAt: '2026-12-10T00:00:00.000Z', state: full });
   await page.addInitScript((save) => {
     if (sessionStorage.getItem('atr-seeded')) return;
     localStorage.setItem('after-the-republic.save', save);
