@@ -45,10 +45,10 @@ const FIGHT_SAVE = saveFor({
   explorer: { name: 'Ines', x: 556, y: 274, facing: 'up', health: 99, maxHealth: 99 },
   inventory: [{ uid: 'item-1', defId: 'pry-bar' }],
   equipped: 'item-1',
-  flags: { 'taken:camp.pry-bar': true, 'tender.warned': true },
+  flags: { 'taken:camp.pry-bar': true },
   voicePlayed: {},
   nextUid: 2,
-  tender: { health: 99 },
+  tender: { health: 6 },
 });
 
 const FARBANK_SAVE = saveFor({
@@ -158,11 +158,12 @@ async function main() {
       await context.close();
     }
 
-    // The tender fight: the explorer stands beside it and strikes, so it turns hostile and keeps attacking.
+    // The tender fight: the explorer strikes it twice, so it turns hostile and keeps attacking while the explorer stands in the arena.
     {
       const { context, page, errors } = await openWithSave(browser, FIGHT_SAVE);
       await page.goto(`${BASE}?skip`);
       await page.waitForFunction(() => window.__atr?.ready === true, null, { timeout: 30_000 });
+      await page.waitForFunction(() => window.__atr?.tender() != null, null, { timeout: 15_000 });
       await page.waitForTimeout(1500);
       const hit = async () => {
         const p = await page.evaluate(() => window.__atr?.roomToClient(556, 230) ?? null);
@@ -171,15 +172,13 @@ async function main() {
         await page.mouse.up();
       };
       await hit();
-      await page.waitForTimeout(1800);
+      await page.waitForTimeout(450);
       await hit();
       await page.waitForFunction(() => window.__atr?.tender()?.mode === 'hostile', null, { timeout: 10_000 });
       await startSampler(page);
       const end = Date.now() + SAMPLE_MS;
-      while (Date.now() < end) {
-        await hit();
-        await page.waitForTimeout(400);
-      }
+      // The explorer stands in the arena while the tender attacks (health is high enough to last).
+      while (Date.now() < end) await page.waitForTimeout(500);
       result.fight = summarize(await stopSampler(page));
       result.fight.mode = await page.evaluate(() => window.__atr?.tender()?.mode);
       result.heapAfterFight = await heapBytes(page);
