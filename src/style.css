@@ -1,0 +1,213 @@
+:root {
+  --ink: #16242b;
+  --ink-deep: #101b21;
+  --slate: #334b55;
+  --sea-glass: #76a9a1;
+  --porcelain: #cdd8cb;
+  --ochre: #cb944f;
+  --coral: #f57560;
+  --hud-gap: clamp(14px, 3.2vh, 40px);
+  --hud-text: clamp(17px, 0.9vw + 8px, 28px);
+  color-scheme: dark;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--ink);
+}
+
+#game {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+}
+
+#game canvas {
+  display: block;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+#hud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  color: var(--porcelain);
+  font-family: 'Trebuchet MS', 'Segoe UI', Ubuntu, Cantarell, 'Noto Sans', system-ui, sans-serif;
+  font-size: var(--hud-text);
+  line-height: 1.35;
+  -webkit-font-smoothing: antialiased;
+}
+
+kbd {
+  display: inline-block;
+  min-width: 1.1em;
+  padding: 0.05em 0.35em;
+  margin-right: 0.15em;
+  border: 2px solid var(--porcelain);
+  border-bottom-width: 3px;
+  border-radius: 4px;
+  background: var(--ink-deep);
+  color: var(--porcelain);
+  font: inherit;
+  font-size: 0.8em;
+  font-weight: 700;
+  text-align: center;
+  line-height: 1.2;
+}
+
+.hud-top-left {
+  position: absolute;
+  top: var(--hud-gap);
+  left: var(--hud-gap);
+}
+
+.carrying {
+  padding: 0.3em 0.7em;
+  border-left: 4px solid var(--ochre);
+  background: rgb(16 27 33 / 0.82);
+  font-size: 0.8em;
+}
+
+.carrying::before {
+  content: 'Carrying ';
+  color: var(--sea-glass);
+}
+
+.room-title {
+  position: absolute;
+  top: calc(var(--hud-gap) * 1.4);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0.2em 0.9em;
+  font-size: 1.15em;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-shadow: 0 2px 0 var(--ink);
+  opacity: 0;
+  transition: opacity 600ms ease;
+}
+
+.room-title.show {
+  opacity: 1;
+}
+
+.hint {
+  position: absolute;
+  right: var(--hud-gap);
+  top: var(--hud-gap);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.35em 0.9em;
+  max-width: 46vw;
+  padding: 0.35em 0.7em;
+  background: rgb(16 27 33 / 0.72);
+  font-size: 0.68em;
+  transition: opacity 900ms ease;
+}
+
+.hint.gone {
+  opacity: 0;
+}
+
+.hud-bottom {
+  position: absolute;
+  left: 50%;
+  bottom: var(--hud-gap);
+  transform: translateX(-50%);
+  width: min(88vw, 60em);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6em;
+}
+
+.prompt {
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
+  padding: 0.25em 0.8em 0.25em 0.45em;
+  background: rgb(16 27 33 / 0.86);
+  border: 2px solid var(--slate);
+  border-radius: 4px;
+}
+
+.subtitle {
+  box-sizing: border-box;
+  max-width: 100%;
+  padding: 0.55em 1.1em 0.65em;
+  background: rgb(16 27 33 / 0.9);
+  border: 2px solid var(--slate);
+  border-radius: 4px;
+  text-align: center;
+}
+
+.subtitle .speaker {
+  display: block;
+  margin-bottom: 0.15em;
+  font-size: 0.72em;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.pause {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(10 19 23 / 0.72);
+  pointer-events: auto;
+}
+
+.pause-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6em;
+  min-width: min(80vw, 16em);
+  max-width: min(88vw, 26em);
+  padding: 1.2em 1.6em 1.4em;
+  background: var(--ink-deep);
+  border: 2px solid var(--slate);
+  border-top: 4px solid var(--ochre);
+  border-radius: 4px;
+}
+
+.pause h1 {
+  margin: 0 0 0.3em;
+  font-size: 1.3em;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.pause button {
+  font: inherit;
+  padding: 0.4em 0.8em;
+  color: var(--porcelain);
+  background: var(--ink);
+  border: 2px solid var(--slate);
+  border-radius: 4px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.pause button:hover,
+.pause button:focus-visible {
+  border-color: var(--ochre);
+  outline: 3px solid var(--ochre);
+  outline-offset: 2px;
+}
+
+.pause-help {
+  margin: 0.4em 0 0;
+  font-size: 0.7em;
+  color: var(--sea-glass);
+}
