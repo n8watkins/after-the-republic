@@ -162,7 +162,7 @@ function drawDrum(c: PixelCanvas, rnd: () => number): void {
   const fa = freshK * pitch;
   const fx = cx + Math.cos(fa) * rx * (1 + tooth / 2);
   const fy = cy + Math.sin(fa) * ry * (1 + tooth / 2);
-  for (let r = 13; r >= 3; r -= 2) c.ellipse(fx, fy, r, r, S.porcelainBright, 0.03);
+  for (let r = 22; r >= 3; r -= 2) c.ellipse(fx, fy, r, r, S.porcelainBright, 0.03);
   for (let i = 0; i < 12; i += 1) c.px(fx - 2 + rnd() * 6, fy + 4 + rnd() * 14, S.porcelainBright, 0.3);
 }
 

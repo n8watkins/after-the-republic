@@ -221,9 +221,12 @@ export class RoomScene extends Phaser.Scene {
       for (const f of this.features) f.update(dt, this.sim, this.playerSpool.locks);
       if (!gapUnder(this.sim, this.room.colliders)) this.safeSpot = { x: this.sim.x, y: this.sim.y };
       if (this.sim.moving || this.sim.dodge) this.session.hud.hideHint();
-      this.checkZones();
-      this.updateNearest(locked);
-      if (this.interactQueued && this.nearest) this.interact(this.nearest);
+      // Not if this frame's blow was the last one (the death beat has begun).
+      if (!this.session.transitioning) {
+        this.checkZones();
+        this.updateNearest(locked);
+        if (this.interactQueued && this.nearest) this.interact(this.nearest);
+      }
     }
     this.interactQueued = false;
 
@@ -395,12 +398,14 @@ export class RoomScene extends Phaser.Scene {
     for (const i of offered) {
       if (!isShown(state, i)) continue;
       const d = Math.hypot(i.x - this.sim.x, i.y - this.sim.y);
-      if (d > i.radius || d >= bestDist) continue;
+      // A body at your feet comes before whatever else is in reach.
+      const rank = i.kind === 'body' ? d - 1000 : d;
+      if (d > i.radius || rank >= bestDist) continue;
       const prompt = this.promptFor(i);
       if (prompt === null) continue;
       best = i;
       bestPrompt = prompt;
-      bestDist = d;
+      bestDist = rank;
     }
     this.nearest = best;
     if (bestPrompt !== this.session.prompt) {

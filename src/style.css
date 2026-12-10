@@ -601,15 +601,14 @@ kbd {
   image-rendering: crisp-edges;
 }
 
+/* Up in the dark of the hall, top left, clear of the drum, the ledge and the explorer. */
 .overlook-text {
   position: absolute;
-  left: 50%;
-  bottom: var(--hud-gap);
-  transform: translateX(-50%);
+  left: calc(var(--hud-gap) * 1.6);
+  top: calc(var(--hud-gap) * 1.6);
   box-sizing: border-box;
-  width: min(92vw, 34em);
-  padding: 0.6em 1.2em 0.5em;
-  text-align: center;
+  width: min(40vw, 17em);
+  text-align: left;
   text-shadow: 0 2px 0 #020507;
 }
 

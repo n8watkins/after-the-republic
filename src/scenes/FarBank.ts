@@ -161,7 +161,11 @@ export class FarBankFeature implements RoomFeature {
     if (c) {
       if (c.ride) {
         for (const e of stepRide(c, ex, dtMs, this.room.colliders)) {
-          if (e.type === 'boarded') this.session.emit('event:tender.carry');
+          if (e.type === 'boarded') {
+            // Its word at every lift, even one taken straight after the last.
+            this.session.cutVoice();
+            this.session.emit('event:tender.carry');
+          }
           else if (e.type === 'set-down') this.hooks.keepPosition();
           else if (e.event.type === 'launch') this.session.sfx.play('launch', 0.8);
           else if (e.event.type === 'taut') this.session.sfx.play('taut');

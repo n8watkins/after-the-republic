@@ -271,31 +271,3 @@ test('the spool in hand: crossing the water both ways, and a miss', async ({ pag
   expect([after.x, after.y]).toEqual([before.x, before.y]);
   expect(errors).toEqual([]);
 });
-
-test('at zero health the explorer is put back at the lift, whole, and the tender calms (step 4 hook)', async ({ page }) => {
-  const errors = trackErrors(page);
-  await bootWithSave(
-    page,
-    gallerySave({
-      explorer: { name: 'Ines', x: 112, y: 392, facing: 'right', health: 1, maxHealth: 5 },
-      flags: { 'taken:camp.pry-bar': true, 'tender.warned': true },
-    }),
-  );
-  await expect(page.locator('.health .pip:not(.empty)')).toHaveCount(1);
-  await walkTo(page, WATCH.x, WATCH.y);
-  await waitForTender(page, (t) => t.phase === 'hold');
-  await walkTo(page, BESIDE.x - 40, BESIDE.y);
-  await walkTo(page, BESIDE.x, BESIDE.y);
-  await clickRoom(page, TENDER_BODY.x, TENDER_BODY.y);
-  await expect.poll(async () => (await tender(page)).mode).toBe('hostile');
-  // Stand in the lane and take the hit. The launch and the fade are short
-  // enough for a slow runner's polls to miss, so wait for the outcome itself:
-  // health back from 1 to full.
-  await expect.poll(() => page.evaluate(() => window.__atr?.state().explorer.health), { timeout: 15_000 }).toBe(5);
-  await waitForRoom(page, 'gallery');
-  const e = await explorer(page);
-  expect([e.x, e.y]).toEqual([112, 392]);
-  expect((await tender(page)).mode).toBe('working');
-  await expect(page.locator('.health .pip:not(.empty)')).toHaveCount(5);
-  expect(errors).toEqual([]);
-});

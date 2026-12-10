@@ -39,6 +39,7 @@ export class BodiesFeature implements RoomFeature {
   ) {
     for (const body of session.store.get().bodies) {
       if (body.roomId !== room.id) continue;
+      scene.add.image(body.x, body.y - 1, 'shadow').setScale(1.5, 1).setDepth(-7000);
       scene.add
         .image(body.x, body.y, explorerArt(body.cloak), EXPLORER_FRAMES.fallen)
         .setOrigin(0.5, 1)
