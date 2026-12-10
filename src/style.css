@@ -888,6 +888,7 @@ kbd {
 
 .death-lines p {
   margin: 0 0 0.45em;
+  text-wrap: balance;
   font-size: 0.9em;
 }
 

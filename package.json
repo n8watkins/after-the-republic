@@ -19,6 +19,7 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "perf": "node scripts/perf/measure.mjs",
+    "shots": "playwright test --config playwright.shots.config.ts",
     "demo:record": "playwright test --config playwright.demo.config.ts"
   },
   "dependencies": {
