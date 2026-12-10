@@ -27,14 +27,22 @@ const SIZES = [
 
 const shots = process.env.ATR_SCREENSHOTS;
 
+/**
+ * The canvas covers the window. Retried, because a resize is applied a frame
+ * or two after setViewportSize returns, and the logical view height can be the
+ * same before and after (1024x640 and 1280x800 are both 640x400), so waiting
+ * on the view size alone does not wait for the refit.
+ */
 async function checkCover(page: import('@playwright/test').Page, w: number, h: number): Promise<void> {
-  const box = await page.locator('#game canvas').boundingBox();
-  expect(box).not.toBeNull();
-  if (!box) return;
-  expect(box.x).toBeLessThanOrEqual(0);
-  expect(box.y).toBeLessThanOrEqual(0);
-  expect(box.x + box.width).toBeGreaterThanOrEqual(w - 0.5);
-  expect(box.y + box.height).toBeGreaterThanOrEqual(h - 0.5);
+  await expect(async () => {
+    const box = await page.locator('#game canvas').boundingBox();
+    expect(box).not.toBeNull();
+    if (!box) return;
+    expect(box.x).toBeLessThanOrEqual(0);
+    expect(box.y).toBeLessThanOrEqual(0);
+    expect(box.x + box.width).toBeGreaterThanOrEqual(w - 0.5);
+    expect(box.y + box.height).toBeGreaterThanOrEqual(h - 0.5);
+  }).toPass({ timeout: 10_000 });
 }
 
 async function checkTextInside(page: import('@playwright/test').Page, w: number, h: number): Promise<void> {
