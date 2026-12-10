@@ -63,7 +63,9 @@ export async function enterFarBank(page: Page): Promise<void> {
 
 /** From ledge A back through the doorway in the south wall. */
 export async function leaveFarBank(page: Page): Promise<void> {
-  await walkTo(page, 136, 400);
+  // Short of the doorway's zone (y 398 on), then on through it: a slow
+  // runner's overshoot would otherwise change room in the middle of walkTo.
+  await walkTo(page, 136, 380);
   await walkUntilRoom(page, 's', 'gallery');
 }
 
