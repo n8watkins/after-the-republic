@@ -1,29 +1,25 @@
 import Phaser from 'phaser';
 import { ART } from '../art/registry';
-import { EXPLORER_FRAMES, type ArtId } from '../core/artIds';
-import {
-  BODY_CENTER_Y,
-  MOVE,
-  attackArc,
-  createExplorerSim,
-  hurtExplorer,
-  isInvulnerable,
-  stepExplorer,
-  type ExplorerSim,
-} from '../core/explorer';
+import { explorerArt, type ArtId } from '../core/artIds';
+import { gapUnder } from '../core/crossing';
+import { BODY_CENTER_Y, createExplorerSim, hurtExplorer, stepExplorer, type ExplorerSim } from '../core/explorer';
 import { pointInRect, type Rect, type Vec } from '../core/geometry';
 import { getItemDef } from '../core/items';
 import { PALETTE, SHADES, hexToInt } from '../core/palette';
 import { getRoom, getSpawn } from '../core/rooms';
-import type { Cable, Interactable, LiftInteractable, RoomDef } from '../core/rooms/types';
+import type { Cable, Interactable, RoomDef, RoomId } from '../core/rooms/types';
 import { hasItem, isGated, isShown, placeExplorer, takePickup } from '../core/state';
 import type { GameSession } from '../game/session';
+import { BodiesFeature } from './Bodies';
 import { CampWorks } from './CampWorks';
-import type { RoomFeature } from './feature';
+import { resumeDeathCard, runDeathBeat } from './deathBeat';
+import { FarBankFeature } from './FarBank';
+import type { RoomFeature, SceneHooks } from './feature';
 import { FEEL, Feel } from './feel';
 import { PlayerSpool } from './PlayerSpool';
 import { TenderEncounter } from './TenderEncounter';
 import { drawCable } from './views/cables';
+import { ExplorerView } from './views/explorerView';
 
 const DEPTH = {
   backdrop: -10000,
@@ -49,10 +45,9 @@ type Keys = Record<'W' | 'A' | 'S' | 'D' | 'UP' | 'DOWN' | 'LEFT' | 'RIGHT' | 'S
 export class RoomScene extends Phaser.Scene {
   private room!: RoomDef;
   private sim!: ExplorerSim;
-  private explorer!: Phaser.GameObjects.Sprite;
-  private shadow!: Phaser.GameObjects.Image;
-  private swing!: Phaser.GameObjects.Image;
-  private bar!: Phaser.GameObjects.Image;
+  private view!: ExplorerView;
+  /** The last floor spot not over a gap: where a body comes to rest. */
+  private safeSpot: Vec = { x: 0, y: 0 };
   private keys!: Keys;
   private readonly props = new Map<string, Phaser.GameObjects.Sprite>();
   private readonly propShadows = new Map<string, Phaser.GameObjects.Image>();
@@ -74,7 +69,6 @@ export class RoomScene extends Phaser.Scene {
   private encounter: TenderEncounter | null = null;
   private features: RoomFeature[] = [];
   private playerSpool!: PlayerSpool;
-  private lastDodgeCount = 0;
   private cameraLead = 0;
   private cameraLift = 0;
   private elapsed = 0;
@@ -110,23 +104,30 @@ export class RoomScene extends Phaser.Scene {
     this.refreshColliders();
 
     this.sim = createExplorerSim(state.explorer.x, state.explorer.y, state.explorer.facing);
-    this.lastDodgeCount = 0;
+    this.safeSpot = { x: this.sim.x, y: this.sim.y };
     this.session.explorer = this.sim;
     this.feel = new Feel(this);
+    const hooks: SceneHooks = {
+      struck: (dir) => this.struck(dir),
+      keepPosition: () => {
+        this.keepPosition();
+        this.session.save();
+      },
+      toClient: (x, y) => this.toClient(x, y),
+    };
     this.encounter = this.room.areas.some((a) => a.kind === 'tender-bay')
-      ? new TenderEncounter(this, this.session, this.room, this.feel, (dir) => this.struck(dir))
+      ? new TenderEncounter(this, this.session, this.room, this.feel, hooks.struck)
       : null;
     const works = this.room.id === 'camp' ? new CampWorks(this, this.session) : null;
-    this.features = [this.encounter, works].filter((f): f is NonNullable<typeof f> => f !== null);
+    const farbank = this.room.id === 'farbank' ? new FarBankFeature(this, this.session, this.room, this.feel, hooks, this.sim) : null;
+    const bodies = new BodiesFeature(this, this.session, this.room, hooks);
+    this.features = [this.encounter, works, farbank, bodies].filter((f): f is NonNullable<typeof f> => f !== null);
     this.playerSpool = new PlayerSpool(this, this.session, this.sim, this.room.anchors);
     this.session.tender = this.encounter?.sim ?? null;
     this.session.works = works;
     this.session.grapple = this.playerSpool.grapple;
-    this.shadow = this.add.image(0, 0, 'shadow').setDepth(DEPTH.shadows);
-    this.explorer = this.sprite(0, 0, 'explorer');
-    this.swing = this.add.image(0, 0, 'fx.swing').setVisible(false);
-    this.bar = this.add.image(0, 0, 'item.pry-bar').setOrigin(0.12, 0.5).setVisible(false);
-    this.syncExplorerSprites();
+    this.view = new ExplorerView(this, explorerArt(state.explorer.cloak));
+    this.view.sync(this.sim);
     // Zones the explorer starts inside do not fire until it leaves and returns.
     for (const z of this.room.zones) if (pointInRect(this.sim, z)) this.insideZones.add(z.id);
 
@@ -141,7 +142,7 @@ export class RoomScene extends Phaser.Scene {
     const offState = this.session.store.subscribe(() => this.refreshFlags());
     const offPause = this.session.onPause((paused) => this.onPause(paused));
     const offNew = this.session.onNewGame(() => this.scene.restart());
-    this.cleanups = [offState, offPause, offNew, ...(works ? [works.dispose] : []), ...(this.encounter ? [this.encounter.dispose] : [])];
+    this.cleanups = [offState, offPause, offNew, ...this.features.map((f) => () => f.dispose?.())];
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       for (const c of this.cleanups) c();
       this.cleanups = [];
@@ -151,6 +152,8 @@ export class RoomScene extends Phaser.Scene {
     // A restart while the world is stopped (new game from the menu) stays stopped until resumed.
     this.events.once(Phaser.Scenes.Events.CREATE, () => {
       if (this.session.halted) this.sys.pause();
+      // A reload during the death beat: the card is still due.
+      resumeDeathCard(this.session);
     });
   }
 
@@ -164,7 +167,7 @@ export class RoomScene extends Phaser.Scene {
     if (talking || this.feel.frozen(dt)) {
       for (const f of this.features) f.hold();
       this.playerSpool.draw(this.sim);
-      this.syncExplorerSprites();
+      this.view.sync(this.sim);
       if (talking) {
         this.sim.moving = false;
         this.attackQueued = false;
@@ -188,6 +191,7 @@ export class RoomScene extends Phaser.Scene {
       const k = this.keys;
       const solids = this.solids();
       const reeling = this.playerSpool.locks;
+      const carried = this.features.some((f) => f.carriesExplorer);
       stepExplorer(
         this.sim,
         {
@@ -197,13 +201,13 @@ export class RoomScene extends Phaser.Scene {
           dodge: this.dodgeQueued,
           attack: this.attackQueued,
           canAttack: state.equipped !== null,
-          locked: reeling,
+          locked: reeling || carried,
         },
         dt,
         solids,
       );
       const carrying = hasItem(state, 'spool');
-      const blockers = this.encounter?.blockers() ?? [];
+      const blockers = this.features.find((f) => f.blockers)?.blockers?.() ?? [];
       // A right click is buffered briefly, so one pressed while the spool is
       // still winding back fires as soon as it is in hand.
       if (this.spoolQueuedMs > 0 && carrying && !locked && !reeling && !this.sim.dodge && !this.sim.knockback) {
@@ -215,6 +219,7 @@ export class RoomScene extends Phaser.Scene {
       this.playerSpool.update(dt, this.sim, solids);
       this.playerSpool.aimAt(this.sim, aim, blockers, carrying && !locked);
       for (const f of this.features) f.update(dt, this.sim, this.playerSpool.locks);
+      if (!gapUnder(this.sim, this.room.colliders)) this.safeSpot = { x: this.sim.x, y: this.sim.y };
       if (this.sim.moving || this.sim.dodge) this.session.hud.hideHint();
       this.checkZones();
       this.updateNearest(locked);
@@ -222,7 +227,7 @@ export class RoomScene extends Phaser.Scene {
     }
     this.interactQueued = false;
 
-    this.syncExplorerSprites();
+    this.view.sync(this.sim);
     this.animateWorld(dt);
     this.updateCamera(dt);
   }
@@ -243,38 +248,33 @@ export class RoomScene extends Phaser.Scene {
     return this.encounter?.solids() ?? this.colliders;
   }
 
-  /** The tender's spool struck the explorer. */
+  /** A blow (the tender's spool, the turning boom): health, feel, and the fall at zero. */
   private struck(dir: Vec): void {
-    if (!hurtExplorer(this.sim, dir)) return;
+    if (this.session.transitioning || !hurtExplorer(this.sim, dir)) return;
     this.session.store.update((s) => {
       s.explorer.health = Math.max(0, s.explorer.health - 1);
     });
     this.session.sfx.play('hurt');
     this.feel.hitStop(FEEL.hurtStopMs);
     this.feel.shake(FEEL.hurtShake);
-    this.feel.flash([this.explorer], hexToInt(PALETTE.coral), 110);
-    if (this.session.store.get().explorer.health <= 0) this.explorerDown();
-    else this.session.save();
+    this.feel.flash([this.view.sprite], hexToInt(PALETTE.coral), 110);
+    if (this.session.store.get().explorer.health > 0) {
+      this.keepPosition();
+      this.session.save();
+      return;
+    }
+    // They fall. The tender settles back to its work; the body rests on the last safe floor.
+    this.encounter?.calm();
+    const at: { roomId: RoomId; x: number; y: number } = { roomId: this.room.id, ...this.safeSpot };
+    runDeathBeat(this, this.session, this.view, at);
   }
 
-  /**
-   * STEP 4 HOOK: real death and successors (a body left behind, a new named
-   * explorer at camp) replace this. For now the explorer fades out and is put
-   * back at the gallery lift with full health, and the tender calms down.
-   */
-  private explorerDown(): void {
-    this.session.transitioning = true;
-    this.encounter?.calm();
+  /** A room point in window pixels (for HTML labels over the canvas). */
+  private toClient(x: number, y: number): Vec {
     const cam = this.cameras.main;
-    cam.fadeOut(FADE_MS * 3, 22, 36, 43);
-    cam.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
-      this.session.store.update((s) => {
-        s.explorer.health = s.explorer.maxHealth;
-        placeExplorer(s, 'gallery', getSpawn(getRoom('gallery'), 'from-lift'));
-      });
-      this.session.save();
-      this.scene.restart();
-    });
+    const rect = this.game.canvas.getBoundingClientRect();
+    const k = rect.width / this.scale.gameSize.width;
+    return { x: rect.left + (x - cam.worldView.x) * k, y: rect.top + (y - cam.worldView.y) * k };
   }
 
   // ---- setup ----
@@ -333,7 +333,7 @@ export class RoomScene extends Phaser.Scene {
     cam.setBackgroundColor(hexToInt(this.room.mood === 'deep' ? SHADES.abyss : PALETTE.ink));
     this.onResize();
     this.scale.on(Phaser.Scale.Events.RESIZE, this.onResize, this);
-    cam.startFollow(this.explorer, true, 0.2, 0.2, 0, BODY_CENTER_Y);
+    cam.startFollow(this.view.sprite, true, 0.2, 0.2, 0, BODY_CENTER_Y);
     cam.centerOn(this.sim.x, this.sim.y - BODY_CENTER_Y);
     cam.fadeIn(FADE_MS, 22, 36, 43);
   }
@@ -371,6 +371,7 @@ export class RoomScene extends Phaser.Scene {
       if (inside && !this.insideZones.has(z.id)) {
         this.insideZones.add(z.id);
         this.session.emit(`zone:${z.id}`);
+        if (z.to) this.travel(z.to);
       } else if (!inside) {
         this.insideZones.delete(z.id);
       }
@@ -390,7 +391,8 @@ export class RoomScene extends Phaser.Scene {
     let best: Interactable | null = null;
     let bestPrompt: string | null = null;
     let bestDist = Infinity;
-    for (const i of locked ? [] : this.room.interactables) {
+    const offered = locked ? [] : [...this.room.interactables, ...this.features.flatMap((f) => f.interactables?.() ?? [])];
+    for (const i of offered) {
       if (!isShown(state, i)) continue;
       const d = Math.hypot(i.x - this.sim.x, i.y - this.sim.y);
       if (d > i.radius || d >= bestDist) continue;
@@ -442,22 +444,25 @@ export class RoomScene extends Phaser.Scene {
         this.session.talk.start(target.conversation);
         break;
       case 'lift':
-        this.ride(target);
+        this.travel(target.to);
         break;
-      case 'action':
+      default:
         break;
     }
   }
 
-  private ride(lift: LiftInteractable): void {
+  /** Ride a lift or walk through a doorway: fade, then the other room's spawn (saved). */
+  private travel(to: { room: RoomId; spawn: string }): void {
+    if (this.session.transitioning) return;
     this.session.transitioning = true;
     this.session.prompt = null;
     this.session.hud.setPrompt(null);
+    this.sim.moving = false;
     const cam = this.cameras.main;
     cam.fadeOut(FADE_MS, 22, 36, 43);
     cam.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
-      const target = getRoom(lift.to.room);
-      this.session.store.update((s) => placeExplorer(s, target.id, getSpawn(target, lift.to.spawn)));
+      const target = getRoom(to.room);
+      this.session.store.update((s) => placeExplorer(s, target.id, getSpawn(target, to.spawn)));
       this.session.save();
       this.scene.restart();
     });
@@ -476,64 +481,6 @@ export class RoomScene extends Phaser.Scene {
       const shown = isShown(state, p);
       this.props.get(p.id)?.setVisible(shown);
       this.propShadows.get(p.id)?.setVisible(shown);
-    }
-  }
-
-  private syncExplorerSprites(): void {
-    const sim = this.sim;
-    const x = Math.round(sim.x);
-    const y = Math.round(sim.y);
-    this.explorer.setPosition(x, y).setDepth(y);
-    this.shadow.setPosition(x, y - 1);
-
-    let frame: number;
-    if (sim.dodge) {
-      frame = EXPLORER_FRAMES.dodge;
-      this.explorer.setFlipX(sim.dodge.dir.x < 0);
-    } else {
-      const step = sim.moving ? Math.floor(sim.walkMs / 140) % 2 : 0;
-      const set = sim.facing === 'up' ? EXPLORER_FRAMES.up : sim.facing === 'down' ? EXPLORER_FRAMES.down : EXPLORER_FRAMES.side;
-      frame = set[step] ?? set[0];
-      this.explorer.setFlipX(sim.facing === 'left');
-    }
-    this.explorer.setFrame(frame);
-    // Blink after a hit (longer than any dodge's invulnerability); dim while dodging.
-    const blinking = sim.invulnerableMs > MOVE.invulnerableMs && Math.floor(sim.invulnerableMs / 70) % 2 === 0;
-    this.explorer.setAlpha(blinking ? 0.3 : isInvulnerable(sim) ? 0.78 : 1);
-
-    if (sim.dodges !== this.lastDodgeCount) {
-      this.lastDodgeCount = sim.dodges;
-      this.puffDust(x, y);
-    }
-
-    const arc = attackArc(sim);
-    if (arc && sim.attack) {
-      const p = sim.attack.elapsedMs / MOVE.attackMs;
-      const behind = sim.facing === 'up';
-      const cx = Math.round(arc.x);
-      const cy = Math.round(arc.y);
-      this.swing
-        .setVisible(true)
-        .setPosition(cx, cy)
-        .setRotation(arc.angle)
-        .setAlpha(1 - p * 0.8)
-        .setDepth(behind ? y - 1 : y + 1);
-      const barAngle = arc.angle - arc.halfArc + p * 2 * arc.halfArc;
-      this.bar
-        .setVisible(true)
-        .setPosition(Math.round(cx + Math.cos(barAngle) * 4), Math.round(cy + Math.sin(barAngle) * 4))
-        .setRotation(barAngle)
-        .setDepth(behind ? y - 0.5 : y + 2);
-    } else {
-      this.swing.setVisible(false);
-      this.bar.setVisible(false);
-    }
-  }
-
-  private puffDust(x: number, y: number): void {
-    for (const dx of [-5, 5]) {
-      const d = this.add.image(x + dx, y - 2, 'fx.dust').setDepth(y - 1);
-      this.tweens.add({ targets: d, alpha: 0, y: y - 6, x: x + dx * 2, duration: 320, onComplete: () => d.destroy() });
     }
   }
 

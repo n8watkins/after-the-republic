@@ -23,6 +23,17 @@ import type { Collider, RoomDef } from './types';
 const FLOOR_TOP = 96;
 const FLOOR_H = 320;
 
+/**
+ * The boom's two piers in gap 3 (cover: they stop a spool). Between them is
+ * only the circle the boom sweeps, so every line across gap 3 meets the boom
+ * at some point in its turn, and the crossing is always timed. The tender's
+ * run line passes north of them, above the north pier's top (y 150).
+ */
+export const BOOM_PIER_DEPTH = 76;
+const PIER_X = 800;
+const PIER_NORTH_Y = 150;
+const PIER_SOUTH_Y = 340;
+
 /** An anchor's post: a small solid the spool flies past (ids match the anchor). */
 const post = (id: string, x: number, y: number): Collider => ({ id, kind: 'prop', x: x - 5, y: y - 6, w: 10, h: 6 });
 
@@ -56,6 +67,8 @@ export const farbank: RoomDef = {
     { id: 'gap-2', kind: 'drop', x: 512, y: FLOOR_TOP, w: 96, h: FLOOR_H },
     { id: 'gap-3', kind: 'water', x: 768, y: FLOOR_TOP, w: 112, h: FLOOR_H },
     { id: 'hall', kind: 'drop', x: 1056, y: 0, w: 64, h: 448 },
+    { id: 'pier-north', kind: 'cover', x: PIER_X, y: PIER_NORTH_Y, w: 48, h: BOOM_PIER_DEPTH },
+    { id: 'pier-south', kind: 'cover', x: PIER_X, y: PIER_SOUTH_Y, w: 48, h: BOOM_PIER_DEPTH },
     post('a-east', 200, 330),
     post('b-west', 408, 200),
     post('b-east', 456, 330),
@@ -89,6 +102,8 @@ export const farbank: RoomDef = {
     { id: 'run-c-e', art: 'prop.run-post', x: 712, y: 140, layer: 'standing' },
     { id: 'run-d-w', art: 'prop.run-post', x: 936, y: 140, layer: 'standing' },
     { id: 'railing', art: 'prop.railing', x: 1056, y: 416, layer: 'standing' },
+    { id: 'pier-north', art: 'prop.boom-pier', x: PIER_X + 24, y: PIER_NORTH_Y + BOOM_PIER_DEPTH + 10, layer: 'standing' },
+    { id: 'pier-south', art: 'prop.boom-pier', x: PIER_X + 24, y: PIER_SOUTH_Y + BOOM_PIER_DEPTH + 10, layer: 'standing' },
     // The keepsake: the worn tooth the new one replaced, by the lip.
     { id: 'tooth', art: 'item.tooth', x: 1010, y: 346, layer: 'standing', hiddenWhenFlag: 'taken:farbank.tooth', shadow: true },
   ],

@@ -47,8 +47,12 @@ export class TenderView {
   private shakeMs = 0;
   private time = 0;
 
-  constructor(private readonly scene: Phaser.Scene) {
-    this.slab = scene.add.image(0, 0, 'prop.slab').setOrigin(0, 0).setDepth(SLAB_DEPTH);
+  /** `withSlab: false` draws the tender alone (on the far bank, away from its slab). */
+  constructor(
+    private readonly scene: Phaser.Scene,
+    private readonly withSlab = true,
+  ) {
+    this.slab = scene.add.image(0, 0, 'prop.slab').setOrigin(0, 0).setDepth(SLAB_DEPTH).setVisible(withSlab);
     this.tether = scene.add.graphics().setDepth(SLAB_DEPTH + 1);
     this.lane = scene.add.graphics().setDepth(LANE_DEPTH);
     this.shadow = scene.add.ellipse(0, 0, 70, 14, hexToInt(SHADES.abyss), 0.55).setDepth(LANE_DEPTH - 1);
@@ -146,7 +150,7 @@ export class TenderView {
     }
 
     this.drawLamp(t, bodyX, bodyY);
-    this.drawSlab(t, secs);
+    if (this.withSlab) this.drawSlab(t, secs);
     this.drawLane(t);
 
     // The spool: in its socket, or out on its line.

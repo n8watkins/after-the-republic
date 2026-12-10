@@ -184,7 +184,7 @@ export function lootBody(state: WorldState, bodyId: string): ItemInstance[] | nu
 /** The death card has been read. */
 export function dismissDeathCard(state: WorldState): boolean {
   if (!hasFlag(state, FAR_FLAGS.deathCardDue)) return false;
-  delete state.flags[FAR_FLAGS.deathCardDue];
+  state.flags[FAR_FLAGS.deathCardDue] = false;
   return true;
 }
 

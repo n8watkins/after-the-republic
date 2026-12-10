@@ -53,6 +53,16 @@ export interface DebugHook {
   /** The large on-screen cue (the slack interval), if shown. */
   cue(): string | null;
   endCardOpen(): boolean;
+  overlookOpen(): boolean;
+  deathCardOpen(): boolean;
+  /** Name tags shown over markers of the fallen. */
+  labels(): string[];
+  /** The far bank's turning boom (angle; how long the explorer's line stays clear). */
+  sweep(): { angle: number; clearMs: number } | null;
+  /** The allied tender on the far bank. */
+  companion(): { x: number; y: number; riding: boolean; walking: boolean; carries: number; gap: number | null } | null;
+  /** Times the boom knocked the explorer back, in this visit to the far bank. */
+  knockbacks(): number;
   /** The camp's short scene playing now: 'salvage', 'alliance' or null. */
   campScene(): string | null;
   /** The explorer's own spool. */
@@ -140,6 +150,12 @@ export function installDebugHook(session: GameSession, game: Phaser.Game): Debug
       return el && !el.hidden ? (el.querySelector('.cue-label')?.textContent ?? '') : null;
     },
     endCardOpen: () => session.endCardOpen,
+    overlookOpen: () => session.overlookOpen,
+    deathCardOpen: () => session.deathCardOpen,
+    labels: () => [...document.querySelectorAll('#hud .world-label-text')].map((el) => el.textContent ?? ''),
+    sweep: () => session.farbank?.sweep() ?? null,
+    companion: () => session.farbank?.companion() ?? null,
+    knockbacks: () => session.farbank?.knockbacks() ?? 0,
     campScene: () => session.works?.playing ?? null,
     spool: () => {
       const g = session.grapple;

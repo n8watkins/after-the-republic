@@ -52,6 +52,15 @@ export class PlayerSpool {
       if (e.type === 'taut') this.session.sfx.play('taut');
       else if (e.type === 'blocked') this.session.sfx.play('clank');
       else if (e.type === 'stowed') this.session.sfx.play('stow', 0.6);
+      else if (e.type === 'arrived') {
+        // Across: a reload puts them here, on the far side.
+        this.session.store.update((s) => {
+          s.explorer.x = sim.x;
+          s.explorer.y = sim.y;
+          s.explorer.facing = sim.facing;
+        });
+        this.session.save();
+      }
     }
     if (this.grapple.spool.phase === 'reeling') {
       this.reelClickMs -= dtMs;

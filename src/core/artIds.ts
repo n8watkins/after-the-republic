@@ -47,6 +47,8 @@ export const ART_IDS = [
   'prop.bench',
   /** The far bank's turning boom: its hub in the water. */
   'prop.capstan',
+  /** The stone piers either side of the boom (they stop lines that would go round it). */
+  'prop.boom-pier',
   /** The tender's run posts on the far bank (its own anchors, not the explorer's). */
   'prop.run-post',
   /** The railing at the overlook's lip. */

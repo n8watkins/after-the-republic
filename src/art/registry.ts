@@ -2,7 +2,8 @@ import { CHARACTER_FRAME, type ArtId } from '../core/artIds';
 import { ROOMS } from '../core/rooms';
 import { drawRoomBackdrop } from './draw/backdrops';
 import { drawExplorerSheet, drawRiggerSheet, drawShadow } from './draw/characters';
-import { drawBench, drawCapstan, drawMarker, drawRailing, drawRunPost, drawTooth } from './draw/farbank';
+import { BOOM_PIER_DEPTH } from '../core/rooms/farbank';
+import { drawBench, drawBoomPier, drawCapstan, drawMarker, drawRailing, drawRunPost, drawTooth } from './draw/farbank';
 import { drawOverlook } from './draw/overlook';
 import type { PortraitMood } from '../core/talk/conversation';
 import { drawRiggerPortrait, drawTenderPortrait } from './draw/portraits';
@@ -72,6 +73,7 @@ export const ART: Readonly<Record<ArtId, ArtEntry>> = {
   'prop.marker': { source: code(drawMarker), origin: feet },
   'prop.bench': { source: code(drawBench), origin: feet },
   'prop.capstan': { source: code(drawCapstan), origin: { x: 0.5, y: 0.87 } },
+  'prop.boom-pier': { source: code(() => drawBoomPier(BOOM_PIER_DEPTH)), origin: feet },
   'prop.run-post': { source: code(drawRunPost), origin: feet },
   'prop.railing': { source: code(drawRailing), origin: feet },
   'room.farbank.backdrop': { source: code(() => drawRoomBackdrop(ROOMS.farbank)), origin: topLeft },

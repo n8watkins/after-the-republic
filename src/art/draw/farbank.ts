@@ -98,6 +98,34 @@ export function drawCapstan(): PixelCanvas {
 }
 
 /**
+ * One of the two stone piers that frame the turning boom: a long block
+ * standing in the water, capped in worn ceramic, its north-south length seen
+ * from above with a short front face. 48 wide; `depth` is its footprint
+ * north to south. Anchored at the foot of its front face.
+ */
+export function drawBoomPier(depth: number): PixelCanvas {
+  const face = 10;
+  const c = new PixelCanvas(48, depth + face);
+  // Top: ceramic slabs in courses, the edges chipped.
+  c.rect(0, 0, 48, depth, S.ironLift);
+  for (let y = 4; y < depth; y += 12) {
+    c.hline(1, 46, y, S.inkLift);
+    for (let x = (y / 12) % 2 === 0 ? 6 : 14; x < 46; x += 16) c.vline(x, y + 1, Math.min(depth - 1, y + 11), S.inkLift);
+  }
+  c.rect(2, 2, 44, depth - 4, S.slateLift, 0.35);
+  c.hline(0, 47, 0, S.porcelainShade);
+  c.vline(0, 0, depth - 1, S.porcelainShade);
+  c.vline(47, 0, depth - 1, S.inkLift);
+  // Front face, wet at the waterline.
+  c.rect(0, depth, 48, face, S.iron);
+  c.hline(0, 47, depth, S.inkLift);
+  for (let x = 5; x < 48; x += 9) c.vline(x, depth + 1, depth + face - 1, S.inkLift);
+  c.rect(0, depth + face - 3, 48, 3, S.seaGlassDeep, 0.8);
+  c.outline(P.ink);
+  return c;
+}
+
+/**
  * The tender's run post: a squat iron bollard with a ring, no coral band (it
  * is not the explorer's to latch onto). 14x20.
  */
