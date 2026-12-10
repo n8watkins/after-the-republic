@@ -14,7 +14,7 @@ import {
   walkToLip,
   type Ledge,
 } from './farbankRoute';
-import { bootWithSave, clickRoom, gallerySave, pressInteract, waitForRoom, walkTo } from './helpers';
+import { bootWithSave, clickRoom, gallerySave, pressInteract, trackErrors, waitForRoom, walkTo } from './helpers';
 
 /**
  * The far bank (PRD step 4), by real keys and mouse: three gaps crossed on
@@ -30,12 +30,6 @@ async function snap(page: Page, name: string): Promise<void> {
   if (!shots) return;
   const v = page.viewportSize();
   await page.screenshot({ path: `${shots}/farbank-${name}-${v?.width}x${v?.height}.png` });
-}
-
-function trackErrors(page: Page): string[] {
-  const errors: string[] = [];
-  page.on('pageerror', (e) => errors.push(e.message));
-  return errors;
 }
 
 const salvageSave = () =>
@@ -63,7 +57,7 @@ async function state(page: Page) {
 }
 
 async function reloadOn(page: Page, ledge: Ledge): Promise<void> {
-  await page.goto('./');
+  await page.goto('./?skip');
   await page.waitForFunction(() => window.__atr?.ready === true, null, { timeout: 30_000 });
   await waitForRoom(page, 'farbank');
   expect(await onLedge(page)).toBe(ledge);
@@ -224,7 +218,7 @@ test("the keepsake goes on the rigger's bench once, gets the rigger's word, and 
   await walkTo(page, 470, 250);
   await snap(page, 'keepsake-camp');
   // A reload does not deliver it twice or replay the line.
-  await page.goto('./');
+  await page.goto('./?skip');
   await page.waitForFunction(() => window.__atr?.ready === true, null, { timeout: 30_000 });
   await waitForRoom(page, 'camp');
   const s = await state(page);

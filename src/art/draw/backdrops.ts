@@ -34,7 +34,7 @@ export function drawRoomBackdrop(room: RoomDef): PixelCanvas {
     }
   }
   for (const a of byKind('path')) path(c, a, rnd);
-  for (const a of byKind('ledge')) ledge(c, a, rnd);
+  for (const a of byKind('ledge')) ledge(c, a, rnd, room);
   for (const a of byKind('hall')) hall(c, a, rnd);
   for (const a of byKind('water')) water(c, a, rnd);
   for (const a of byKind('drop')) drop(c, a, rnd);
@@ -380,19 +380,91 @@ function southDoorway(c: PixelCanvas, a: Area): void {
 }
 
 /** A far bank ledge: old ceramic paving over iron, cooler than the gallery floor. */
-function ledge(c: PixelCanvas, a: Area, rnd: () => number): void {
+function ledge(c: PixelCanvas, a: Area, rnd: () => number, room: RoomDef): void {
   tiles(c, a, '#233B3D', '#25403F', '#1B3032', rnd);
-  // A worn track down the middle where something has walked for years.
-  const mid = a.x + a.w / 2;
+  // Each plate a little lighter or darker than its neighbors, in whole steps.
+  for (let ty = Math.floor(a.y / TILE); ty * TILE < a.y + a.h; ty += 1) {
+    for (let tx = Math.floor(a.x / TILE); tx * TILE < a.x + a.w; tx += 1) {
+      const step = ((tx * 5 + ty * 11 + (tx * ty) % 3) % 4) - 1.5;
+      const x0 = Math.max(a.x, tx * TILE) + 1;
+      const y0 = Math.max(a.y, ty * TILE) + 1;
+      const w = Math.min(a.x + a.w, (tx + 1) * TILE) - x0;
+      const h = Math.min(a.y + a.h, (ty + 1) * TILE) - y0;
+      if (step > 0) c.rect(x0, y0, w, h, S.seaGlassDeep, 0.05 * step);
+      else if (step < 0) c.rect(x0, y0, w, h, '#060C0F', -0.09 * step);
+    }
+  }
+  const gapWest = room.areas.some((g) => (g.kind === 'water' || g.kind === 'drop') && g.x + g.w === a.x);
+  const gapEast = room.areas.some((g) => (g.kind === 'water' || g.kind === 'drop') && g.x === a.x + a.w);
+
+  // A worn track down the middle where something has walked for years: an
+  // inlaid strip of long plates, rivets at the joints, scuffed along its middle.
+  const mid = Math.round(a.x + a.w / 2);
+  c.rect(mid - 12, a.y, 24, a.h, '#1D3436');
+  c.vline(mid - 12, a.y, a.y + a.h - 1, S.slateDeep);
+  c.vline(mid + 11, a.y, a.y + a.h - 1, '#142628');
+  for (let y = a.y + 40; y < a.y + a.h; y += 80) {
+    c.hline(mid - 12, mid + 11, y, '#142628');
+    for (const rx of [mid - 9, mid + 8]) {
+      c.px(rx, y + 3, S.porcelainShade, 0.7);
+      c.px(rx, y - 4, S.porcelainShade, 0.7);
+    }
+  }
   for (let y = a.y + 2; y < a.y + a.h - 2; y += 1) {
     for (let x = mid - 18; x < mid + 18; x += 1) if (rnd() < 0.08) c.px(x, y, S.slateLift, 0.5);
   }
-  // One freshly fired plate per ledge, chalk-white against the old ones.
+
+  // Along each edge that meets a gap: a darker, damp rim of plates with
+  // rivets, and a worn dashed warning line where the footing ends.
+  for (const side of [gapWest ? -1 : 0, gapEast ? 1 : 0]) {
+    if (side === 0) continue;
+    const edge = side < 0 ? a.x : a.x + a.w - 1;
+    const inward = -side;
+    for (let i = 0; i < 6; i += 1) c.vline(edge + inward * i, a.y, a.y + a.h - 1, '#060C0F', 0.38 - i * 0.055);
+    for (let y = a.y + 8; y < a.y + a.h; y += 16) {
+      c.px(edge + inward * 3, y, S.porcelainShade, 0.55);
+      c.px(edge + inward * 3, y + 1, '#060C0F', 0.5);
+    }
+    const line = edge + inward * 10;
+    for (let y = a.y + 4; y < a.y + a.h - 4; y += 12) {
+      const run = 6 + Math.floor(rnd() * 3);
+      if (rnd() < 0.18) continue;
+      c.vline(line, y, y + run, rnd() < 0.5 ? P.ochre : S.ochreDeep, 0.8);
+      c.vline(line + inward, y, y + run, S.ochreDeep, 0.5);
+    }
+  }
+
+  // A drain grate and a patch of damp, one pair per ledge, away from the track.
+  const gx = Math.round(a.x + (a.w > 170 ? a.w * 0.22 : a.w * 0.2));
+  let gy = Math.round(a.y + a.h - 70);
+  // The fresh plate (chosen here, drawn last) keeps clear of the grate.
   const fx = Math.floor((a.x + 8 + rnd() * (a.w - 48)) / 32) * 32;
   const fy = Math.floor((a.y + 64 + rnd() * (a.h - 128)) / 32) * 32;
+  if (fx < gx + 30 && fx + 32 > gx - 4 && fy < gy + 44 && fy + 32 > gy - 4) gy = a.y + 40;
+  c.rect(gx, gy, 26, 16, '#060C0F');
+  c.rect(gx, gy, 26, 1, S.slateLift);
+  for (let x = gx + 3; x < gx + 24; x += 4) c.vline(x, gy + 2, gy + 14, S.ironLift);
+  c.hline(gx, gx + 25, gy + 15, S.slateDeep);
+  c.ellipse(gx + 13, gy + 24, 18, 5, S.seaGlassDeep, 0.1);
+  c.ellipse(gx + 13, gy + 24, 9, 2.5, S.seaGlassDeep, 0.1);
+
+  // Hairline cracks across a few plates, stains where seams weep.
+  for (let i = 0; i < Math.floor(a.w / 40); i += 1) {
+    const sx = a.x + 14 + rnd() * (a.w - 28);
+    const sy = a.y + 14 + rnd() * (a.h - 28);
+    c.line(sx, sy, sx + 5 + rnd() * 8, sy + 3 + rnd() * 6, '#122325');
+    c.line(sx + 1, sy, sx + 6 + rnd() * 6, sy + 3, S.slateLift, 0.18);
+  }
+  for (let i = 0; i < 3; i += 1) {
+    c.ellipse(a.x + 10 + rnd() * (a.w - 20), a.y + 20 + rnd() * (a.h - 40), 4 + rnd() * 6, 2 + rnd() * 3, '#060C0F', 0.16);
+  }
+
+  // One freshly fired plate per ledge, chalk-white against the old ones.
   if (fx >= a.x && fx + 32 <= a.x + a.w) {
     c.rect(fx + 1, fy + 1, 31, 31, '#3A5552');
     c.hline(fx + 1, fx + 31, fy + 1, '#4A6763');
+    c.vline(fx + 1, fy + 1, fy + 31, '#456260');
+    c.hline(fx + 1, fx + 31, fy + 31, '#2C4442');
   }
 }
 

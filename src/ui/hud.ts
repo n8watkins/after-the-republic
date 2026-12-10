@@ -1,10 +1,13 @@
+import { controlsListHtml } from './controls';
+
 /**
  * The HUD lives in the DOM over the canvas, anchored to the window rather
  * than the room, so text stays sharp and readable at every window size.
  */
 export interface PauseHandlers {
   onResume: () => void;
-  onNewGame: () => void;
+  onToggleSound: () => void;
+  onQuitToTitle: () => void;
 }
 
 export class Hud {
@@ -19,6 +22,11 @@ export class Hud {
   private readonly hint: HTMLElement;
   private readonly pause: HTMLElement;
   private readonly resumeButton: HTMLButtonElement;
+  private readonly soundButton: HTMLButtonElement;
+  private readonly controlsButton: HTMLButtonElement;
+  private readonly pauseControls: HTMLElement;
+  private readonly notice: HTMLElement;
+  private noticeTimer = 0;
   private readonly health: HTMLElement;
   private readonly found: HTMLElement;
   private readonly cue: HTMLElement;
@@ -56,12 +64,15 @@ export class Hud {
           <span class="speaker"></span><span class="line"></span>
         </div>
       </div>
+      <div class="notice" hidden role="status" aria-live="polite"></div>
       <div class="pause" hidden role="dialog" aria-modal="true" aria-labelledby="pause-title">
         <div class="pause-panel">
           <h1 id="pause-title">Paused</h1>
           <button type="button" data-action="resume">Resume</button>
-          <button type="button" data-action="new-game">New game</button>
-          <p class="pause-help">WASD move, mouse aims, left click swings, right click fires the spool once you carry it, Space dodges, E interacts and talks, Enter skips a line. In a conversation: arrows or W and S, or number keys, then Enter; Esc closes it.</p>
+          <button type="button" data-action="controls" aria-expanded="false">Controls</button>
+          <div class="pause-controls" hidden>${controlsListHtml()}</div>
+          <button type="button" data-action="sound" aria-pressed="true">Sound: on</button>
+          <button type="button" data-action="quit">Quit to title</button>
         </div>
       </div>`;
     const q = <T extends HTMLElement>(sel: string) => {
@@ -80,7 +91,17 @@ export class Hud {
     this.pause = q('.pause');
     this.resumeButton = q<HTMLButtonElement>('[data-action="resume"]');
     this.resumeButton.addEventListener('click', handlers.onResume);
-    q('[data-action="new-game"]').addEventListener('click', handlers.onNewGame);
+    this.soundButton = q<HTMLButtonElement>('.pause [data-action="sound"]');
+    this.soundButton.addEventListener('click', handlers.onToggleSound);
+    this.controlsButton = q<HTMLButtonElement>('[data-action="controls"]');
+    this.pauseControls = q('.pause-controls');
+    this.controlsButton.addEventListener('click', () => {
+      const open = this.pauseControls.hidden;
+      this.pauseControls.hidden = !open;
+      this.controlsButton.setAttribute('aria-expanded', String(open));
+    });
+    q('[data-action="quit"]').addEventListener('click', handlers.onQuitToTitle);
+    this.notice = q('.notice');
     this.health = q('.health');
     this.found = q('.found');
     this.cue = q('.cue');
@@ -185,8 +206,42 @@ export class Hud {
     this.hint.classList.add('gone');
   }
 
+  /** Arrows (and W, S) move between the pause menu's buttons; Enter and Space are the buttons' own. */
+  handlePauseKey(event: KeyboardEvent): void {
+    const step = ['ArrowDown', 's'].includes(event.key) ? 1 : ['ArrowUp', 'w'].includes(event.key) ? -1 : 0;
+    if (step === 0) return;
+    event.preventDefault();
+    const items = [...this.pause.querySelectorAll<HTMLButtonElement>('.pause-panel > button')];
+    const i = items.findIndex((b) => b === document.activeElement);
+    items[(i < 0 ? (step > 0 ? 0 : items.length - 1) : i + step + items.length) % items.length]?.focus();
+  }
+
+  setSound(on: boolean): void {
+    this.soundButton.textContent = on ? 'Sound: on' : 'Sound: off';
+    this.soundButton.setAttribute('aria-pressed', String(on));
+  }
+
+  /** A short message at the top of the window (progress cannot be saved). */
+  showNotice(text: string, ms = 7000): void {
+    this.notice.textContent = text;
+    this.notice.hidden = false;
+    window.clearTimeout(this.noticeTimer);
+    this.noticeTimer = window.setTimeout(() => (this.notice.hidden = true), ms);
+  }
+
+  /** Drop the item notice at once (a card or the pause menu is about to cover the room). */
+  hideFound(): void {
+    window.clearTimeout(this.foundTimer);
+    this.found.classList.remove('show');
+    this.found.hidden = true;
+  }
+
   setPaused(paused: boolean): void {
     this.pause.hidden = !paused;
+    if (!paused) {
+      this.pauseControls.hidden = true;
+      this.controlsButton.setAttribute('aria-expanded', 'false');
+    }
     this.root.classList.toggle('is-paused', paused);
     if (paused) this.resumeButton.focus();
   }

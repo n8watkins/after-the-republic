@@ -16,5 +16,5 @@
     "noEmit": true,
     "resolveJsonModule": true
   },
-  "include": ["src", "tests", "e2e", "scripts", "vite.config.ts", "playwright.config.ts", "playwright.demo.config.ts", "eslint.config.js"]
+  "include": ["src", "tests", "e2e", "scripts", "vite.config.ts", "playwright.config.ts", "playwright.demo.config.ts", "playwright.shots.config.ts", "chromiumArgs.ts", "eslint.config.js"]
 }

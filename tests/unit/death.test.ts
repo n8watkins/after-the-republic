@@ -94,7 +94,7 @@ describe('death: the body, the successor, the card', () => {
     const body = commitDeath(s, { roomId: 'farbank', x: 700, y: 240 });
     expect(body.roomId).toBe('gallery');
     expect(body.washed).toBe(true);
-    expect(body.place).toBe('beyond the far bank');
+    expect(body.place).toBe('on the far bank, before the boom');
     expect(Math.abs(body.x - 622)).toBeLessThanOrEqual(BODY.spacing * 2);
     expect(clearOfSolids(s, 'gallery', body)).toBe(true);
     // Reachable by a successor with nothing, under the salvage outcome.
@@ -109,7 +109,7 @@ describe('death: the body, the successor, the card', () => {
     s.outcome = 'alliance';
     s.inventory = s.inventory.filter((i) => i.defId !== 'spool');
     const body = commitDeath(s, { roomId: 'farbank', x: 700, y: 240 });
-    expect(body).toMatchObject({ roomId: 'farbank', x: 700, y: 240, washed: false, place: 'beyond the far bank' });
+    expect(body).toMatchObject({ roomId: 'farbank', x: 700, y: 240, washed: false, place: 'on the far bank, before the boom' });
   });
 
   it('washes a body holding something off ledge A before an outcome: a later salvage would sink the road', () => {
@@ -168,8 +168,8 @@ describe('death: the body, the successor, the card', () => {
   });
 
   it('names them on the card, where they fell, what the body holds, and who comes next', () => {
-    expect(deathCardLines({ name: 'Ines', place: 'beyond the far bank', washed: true, items: ['Magnetic spool', 'Worn gear tooth'], successor: 'Oren' })).toEqual([
-      'Fell beyond the far bank.',
+    expect(deathCardLines({ name: 'Ines', place: 'on the far bank, past the boom', washed: true, items: ['Magnetic spool', 'Worn gear tooth'], successor: 'Oren' })).toEqual([
+      'Fell on the far bank, past the boom.',
       "The water carried the body back to the gallery's near bank.",
       'It still holds the magnetic spool and worn gear tooth.',
       'Next down the lift: Oren.',

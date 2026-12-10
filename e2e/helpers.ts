@@ -1,9 +1,27 @@
 import { expect, type Page } from '@playwright/test';
 import type { DebugHook } from '../src/game/debugHook';
 
+/**
+ * Everything the page reports as wrong: uncaught errors and console errors or
+ * warnings. A playthrough must leave this empty. Call before the first goto.
+ */
+export function trackErrors(page: Page): string[] {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
+  page.on('console', (m) => {
+    if (m.type() === 'error' || m.type() === 'warning') errors.push(`console ${m.type()}: ${m.text()}`);
+  });
+  return errors;
+}
+
 type Explorer = NonNullable<ReturnType<DebugHook['explorer']>>;
 export type Tender = NonNullable<ReturnType<DebugHook['tender']>>;
 
+/**
+ * The game opens on its title screen. Tests that are not about the title skip
+ * it with a query parameter: `?new` starts a fresh game and `?skip` continues
+ * the save (both go straight into play). Reload with `./?skip`, never `./`.
+ */
 export async function boot(page: Page, path = './?new'): Promise<void> {
   await page.goto(path);
   await page.waitForFunction(() => window.__atr?.ready === true, null, { timeout: 30_000 });
@@ -35,6 +53,12 @@ export function gallerySave(overrides: Record<string, unknown> = {}): Record<str
  * salvage if the tender is defeated, otherwise none.
  */
 export async function bootWithSave(page: Page, state: Record<string, unknown>): Promise<void> {
+  await seedSave(page, state);
+  await boot(page, './?skip');
+}
+
+/** Put a prepared save in storage before the next page load (first load only), without loading. */
+export async function seedSave(page: Page, state: Record<string, unknown>): Promise<void> {
   const flags = (state.flags ?? {}) as Record<string, boolean>;
   // Version 4: who is exploring (name, cloak, generation) and the bodies of the fallen.
   const ex = { cloak: 'ochre', ...((state.explorer ?? {}) as Record<string, unknown>) };
@@ -45,7 +69,6 @@ export async function bootWithSave(page: Page, state: Record<string, unknown>): 
     localStorage.setItem('after-the-republic.save', save);
     sessionStorage.setItem('atr-seeded', '1');
   }, raw);
-  await boot(page, './');
 }
 
 export async function tender(page: Page): Promise<Tender> {

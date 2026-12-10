@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { CHROMIUM_ARGS } from './chromiumArgs';
 
 /**
  * `pnpm demo:record`: plays the built game by real input and saves one WebM
@@ -21,7 +22,7 @@ export default defineConfig({
     headless: true,
     viewport: { width: 1280, height: 720 },
     video: { mode: 'on', size: { width: 1280, height: 720 } },
-    launchOptions: { args: ['--mute-audio'] },
+    launchOptions: { args: CHROMIUM_ARGS },
   },
   webServer: {
     command: `pnpm build && pnpm exec vite preview --host 127.0.0.1 --port ${PORT} --strictPort`,

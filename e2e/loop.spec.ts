@@ -7,6 +7,7 @@ import {
   gallerySave,
   pressInteract,
   tender,
+  trackErrors,
   waitForRoom,
   waitForTender,
   walkTo,
@@ -31,19 +32,13 @@ async function snap(page: Page, name: string): Promise<void> {
   await page.screenshot({ path: `${shots}/loop-${name}-${v?.width}x${v?.height}.png` });
 }
 
-function trackErrors(page: Page): string[] {
-  const errors: string[] = [];
-  page.on('pageerror', (e) => errors.push(e.message));
-  return errors;
-}
-
 const talk = (page: Page) => page.evaluate(() => window.__atr?.talk() ?? null);
 const state = (page: Page) => page.evaluate(() => window.__atr?.state());
 const subtitle = (page: Page) => page.evaluate(() => window.__atr?.subtitle()?.text ?? null);
 
 /** Load the page again from the game's own save (never `?new`, which starts over). */
 async function reload(page: Page): Promise<void> {
-  await page.goto('./');
+  await page.goto('./?skip');
   await page.waitForFunction(() => window.__atr?.ready === true, null, { timeout: 30_000 });
   await page.waitForTimeout(350);
 }

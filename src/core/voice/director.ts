@@ -108,6 +108,21 @@ export class VoiceDirector {
     return this.skip(now);
   }
 
+  /**
+   * The explorer leaves the room: lines that belong to a place in it (zone
+   * triggers only) are dropped, queued or playing, so a camp line that was
+   * waiting behind another never plays in the next room. Lines that answer
+   * an event keep their place.
+   */
+  leaveRoom(now: number): VoiceEvent | null {
+    const placeBound = (line: VoiceLine) => line.triggers.every((t) => t.startsWith('zone:'));
+    for (let i = this.queue.length - 1; i >= 0; i -= 1) {
+      const queued = this.queue[i];
+      if (queued && placeBound(queued)) this.queue.splice(i, 1);
+    }
+    return this.playing && placeBound(this.playing.line) ? this.skip(now) : null;
+  }
+
   release(now: number): void {
     this.holding = false;
     this.nextFreeAt = Math.max(this.nextFreeAt, now + LINE_GAP_MS);

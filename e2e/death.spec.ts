@@ -1,5 +1,16 @@
 import { expect, test, type Page } from '@playwright/test';
-import { bootWithSave, clickRoom, explorer, gallerySave, pressInteract, tender, waitForRoom, waitForTender, walkTo } from './helpers';
+import {
+  bootWithSave,
+  clickRoom,
+  explorer,
+  gallerySave,
+  pressInteract,
+  tender,
+  trackErrors,
+  waitForRoom,
+  waitForTender,
+  walkTo,
+} from './helpers';
 
 /**
  * Death and the successor (PRD step 4), by real keys and mouse: the fall,
@@ -16,12 +27,6 @@ async function snap(page: Page, name: string): Promise<void> {
   await page.screenshot({ path: `${shots}/death-${name}-${v?.width}x${v?.height}.png` });
 }
 
-function trackErrors(page: Page): string[] {
-  const errors: string[] = [];
-  page.on('pageerror', (e) => errors.push(e.message));
-  return errors;
-}
-
 async function state(page: Page) {
   const s = await page.evaluate(() => window.__atr?.state() ?? null);
   if (!s) throw new Error('no state');
@@ -29,7 +34,7 @@ async function state(page: Page) {
 }
 
 async function reload(page: Page): Promise<void> {
-  await page.goto('./');
+  await page.goto('./?skip');
   await page.waitForFunction(() => window.__atr?.ready === true, null, { timeout: 30_000 });
 }
 
@@ -181,7 +186,7 @@ test('lost to the boom with the spool and keepsake: the water brings the body ba
   await readDeathCard(
     page,
     [
-      'Fell at the overlook.',
+      'Fell on the far bank, past the boom.',
       "The water carried the body back to the gallery's near bank.",
       'It still holds the magnetic spool and worn gear tooth.',
       'Next down the lift: Oren.',

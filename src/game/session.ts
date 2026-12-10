@@ -15,8 +15,13 @@ import { DeathCard, type DeathCardInfo } from '../ui/deathCard';
 import { EndCard } from '../ui/endCard';
 import { Hud } from '../ui/hud';
 import { OverlookView } from '../ui/overlook';
+import { loadPrefs, savePrefs, type Prefs } from '../ui/prefs';
+import { TitleScreen } from '../ui/title';
 import { WorldLabels } from '../ui/worldLabels';
 import { TalkController } from './talk';
+
+/** Said once when this browser will not keep a save. */
+export const UNSAVED_NOTICE = 'Progress will not be saved in this browser.';
 
 /** Read-only views of far bank state the room scene publishes for the debug hook. */
 export interface FarBankDebug {
@@ -44,6 +49,13 @@ export class GameSession {
   private readonly endCard: EndCard;
   private readonly overlook: OverlookView;
   private readonly deathCard: DeathCard;
+  private readonly title: TitleScreen;
+  private prefs: Prefs;
+  private unsavedWarned = false;
+  /** Work that waits for play to begin (the title screen is up). */
+  private readonly playWaiters = new Set<() => void>();
+  /** A game is under way in this session (so the title can offer Continue even without a save). */
+  private inProgress = false;
   private onOverlookClosed: (() => void) | null = null;
   private onDeathCardClosed: (() => void) | null = null;
   /** Name tags over things in the room (markers of the fallen). */
@@ -77,11 +89,24 @@ export class GameSession {
   constructor(
     hudRoot: HTMLElement,
     private readonly storage: SaveStorage | null,
-    options: { fresh: boolean },
+    options: { fresh: boolean; skipTitle?: boolean },
   ) {
+    this.prefs = loadPrefs(storage);
+    this.audio.muted = !this.prefs.sound;
+    this.sfx.muted = !this.prefs.sound;
     this.hud = new Hud(hudRoot, {
       onResume: () => this.setPaused(false),
-      onNewGame: () => this.newGame(),
+      onToggleSound: () => this.setSound(!this.prefs.sound),
+      onQuitToTitle: () => this.quitToTitle(),
+    });
+    this.hud.setSound(this.prefs.sound);
+    this.title = new TitleScreen(this.hud.element, {
+      onContinue: () => this.closeTitle(),
+      onNewGame: () => {
+        this.newGame();
+        this.closeTitle();
+      },
+      onToggleSound: () => this.setSound(!this.prefs.sound),
     });
 
     this.loadResult = options.fresh || !storage ? { ok: false, reason: 'empty' } : loadGame(storage);
@@ -135,19 +160,117 @@ export class GameSession {
     window.addEventListener('keydown', this.onKeyDown);
     window.addEventListener('pointerdown', this.unlockAudio);
     window.addEventListener('blur', this.onBlur);
+    document.addEventListener('visibilitychange', this.onVisibility);
+
+    this.inProgress = this.loadResult.ok;
+    if (!options.skipTitle && !options.fresh) this.openTitle();
+    if (!storage) this.noticeUnsaved();
   }
 
   get paused(): boolean {
     return this.pausedFlag;
   }
 
-  /** The world is stopped: the pause menu, the end card, the overlook or the death card is up. */
+  /** The world is stopped: the title, the pause menu, the end card, the overlook or the death card is up. */
   get halted(): boolean {
     return this.pausedFlag || this.modalOpen;
   }
 
   private get modalOpen(): boolean {
-    return this.endCard.open || this.overlook.open || this.deathCard.open;
+    return this.title.open || this.endCard.open || this.overlook.open || this.deathCard.open;
+  }
+
+  get titleOpen(): boolean {
+    return this.title.open;
+  }
+
+  get soundOn(): boolean {
+    return this.prefs.sound;
+  }
+
+  /** Sound on or off for effects and voice tones; remembered apart from the save. */
+  setSound(on: boolean): void {
+    this.prefs = { ...this.prefs, sound: on };
+    this.audio.muted = !on;
+    this.sfx.muted = !on;
+    if (!on) this.audio.stop();
+    this.hud.setSound(on);
+    this.title.setSound(on);
+    savePrefs(this.storage, this.prefs);
+  }
+
+  /** Whether the title should offer Continue: a save exists, or a game is under way here. */
+  private canContinue(): boolean {
+    if (this.storage) {
+      try {
+        return loadGame(this.storage).ok;
+      } catch {
+        return this.inProgress;
+      }
+    }
+    return this.inProgress;
+  }
+
+  openTitle(): void {
+    if (this.title.open) return;
+    const wasHalted = this.halted;
+    this.hud.hideFound();
+    this.title.show(this.canContinue(), this.prefs.sound);
+    if (!wasHalted) this.notifyHalted();
+  }
+
+  private closeTitle(): void {
+    if (!this.title.open) return;
+    this.title.hide();
+    this.inProgress = true;
+    // Audio may only start after a gesture; the click or key that got here is one.
+    this.audio.unlock();
+    if (!this.halted) this.notifyHalted();
+    for (const run of [...this.playWaiters]) {
+      this.playWaiters.delete(run);
+      run();
+    }
+  }
+
+  /** Run `fn` when play begins: now, or once the title screen is closed. Returns a canceller. */
+  whenPlaying(fn: () => void): () => void {
+    if (!this.title.open) {
+      fn();
+      return () => {};
+    }
+    this.playWaiters.add(fn);
+    return () => this.playWaiters.delete(fn);
+  }
+
+  /** From the pause menu back to the title: save, stop what is playing, keep the world as it is. */
+  quitToTitle(): void {
+    this.save();
+    this.talk.close();
+    this.cutVoice();
+    this.hud.setCue(null);
+    this.hud.setPrompt(null);
+    this.prompt = null;
+    // The title goes up while the world is still stopped by the menu, so it never runs in between.
+    this.openTitle();
+    this.pausedFlag = false;
+    this.hud.setPaused(false);
+  }
+
+  /** The explorer leaves the room: lines that belong to its places go quiet. */
+  leaveRoom(): void {
+    const ended = this.director.leaveRoom(this.voiceClock);
+    if (ended) {
+      this.audio.stop();
+      this.hud.hideSubtitle();
+    }
+  }
+
+  /** Tell the player once that nothing will be kept. */
+  private noticeUnsaved(): void {
+    if (this.unsavedWarned) return;
+    this.unsavedWarned = true;
+    if (this.title.open) this.title.setNote(UNSAVED_NOTICE);
+    else this.hud.showNotice(UNSAVED_NOTICE);
   }
 
   get endCardOpen(): boolean {
@@ -168,6 +291,7 @@ export class GameSession {
     const wasHalted = this.halted;
     this.onOverlookClosed = onClose;
     this.cutVoice();
+    this.hud.hideFound();
     this.overlook.show(cloak);
     if (!wasHalted) this.notifyHalted();
   }
@@ -178,6 +302,7 @@ export class GameSession {
     const wasHalted = this.halted;
     this.onDeathCardClosed = onClose;
     this.cutVoice();
+    this.hud.hideFound();
     this.deathCard.show(info);
     if (!wasHalted) this.notifyHalted();
   }
@@ -223,6 +348,7 @@ export class GameSession {
   showEndCard(summary: readonly string[]): void {
     if (this.endCard.open) return;
     const wasHalted = this.halted;
+    this.hud.hideFound();
     this.endCard.show(summary);
     if (!wasHalted) this.notifyHalted();
   }
@@ -269,12 +395,15 @@ export class GameSession {
     try {
       saveGame(this.storage, this.store.snapshot());
     } catch {
-      /* Storage full or blocked: the game keeps running without saving. */
+      // Storage full or blocked: the game keeps running, and says so once.
+      this.noticeUnsaved();
     }
   }
 
   setPaused(paused: boolean): void {
     if (paused === this.pausedFlag) return;
+    // The title screen is already a stopped world with its own menu.
+    if (paused && this.title.open) return;
     const wasHalted = this.halted;
     this.pausedFlag = paused;
     this.hud.setPaused(paused);
@@ -331,15 +460,29 @@ export class GameSession {
 
   private readonly onKeyDown = (event: KeyboardEvent): void => {
     this.audio.unlock();
-    if (!this.pausedFlag && this.overlook.open) {
+    // The title screen: its own buttons take Enter and Space; arrows move between them.
+    if (this.title.open) {
+      this.title.handleKey(event);
+      return;
+    }
+    if (this.pausedFlag) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        this.setPaused(false);
+      } else {
+        this.hud.handlePauseKey(event);
+      }
+      return;
+    }
+    if (this.overlook.open) {
       this.overlook.handleKey(event);
       return;
     }
-    if (!this.pausedFlag && this.deathCard.open) {
+    if (this.deathCard.open) {
       this.deathCard.handleKey(event);
       return;
     }
-    if (!this.pausedFlag && this.endCard.open) {
+    if (this.endCard.open) {
       if (event.key === 'Escape') {
         event.preventDefault();
         this.closeEndCard();
@@ -348,13 +491,17 @@ export class GameSession {
       }
       return;
     }
-    if (!this.pausedFlag && this.talk.handleKey(event)) return;
+    if (this.talk.handleKey(event)) return;
     if (event.key === 'Escape') {
       event.preventDefault();
-      this.setPaused(!this.pausedFlag);
-    } else if (event.key === 'Enter' && !this.pausedFlag) {
+      this.setPaused(true);
+    } else if (event.key === 'Enter') {
       this.skipLine();
     }
+  };
+
+  private readonly onVisibility = (): void => {
+    if (document.hidden) this.setPaused(true);
   };
 }
 

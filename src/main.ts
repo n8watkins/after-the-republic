@@ -11,9 +11,14 @@ const gameRoot = document.getElementById('game');
 const hudRoot = document.getElementById('hud');
 if (!gameRoot || !hudRoot) throw new Error('index.html is missing #game or #hud');
 
-// ?new starts a fresh game without reading the save.
-const fresh = new URLSearchParams(window.location.search).has('new');
-const session = new GameSession(hudRoot, browserStorage(), { fresh });
+// The game opens on the title screen. Two query parameters skip it, for tests
+// and demo recordings (documented in e2e/helpers.ts):
+//   ?new   starts a fresh game without reading the save, straight into play
+//   ?skip  continues the save (or starts fresh if there is none), straight into play
+const params = new URLSearchParams(window.location.search);
+const fresh = params.has('new');
+const skipTitle = fresh || params.has('skip');
+const session = new GameSession(hudRoot, browserStorage(), { fresh, skipTitle });
 
 const viewport = () => computeViewport(window.innerWidth, window.innerHeight, window.devicePixelRatio);
 session.viewport = viewport();

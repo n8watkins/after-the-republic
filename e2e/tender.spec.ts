@@ -6,6 +6,7 @@ import {
   gallerySave,
   pressInteract,
   tender,
+  trackErrors,
   waitForRoom,
   waitForTender,
   walkTo,
@@ -44,12 +45,6 @@ const defeatedWithSpool = (x: number, y: number) =>
     flags: { 'taken:camp.pry-bar': true, 'tender.warned': true, 'tender.defeated': true, 'taken:gallery.spool': true },
     tender: { health: 0 },
   });
-
-function trackErrors(page: Page): string[] {
-  const errors: string[] = [];
-  page.on('pageerror', (e) => errors.push(e.message));
-  return errors;
-}
 
 test('the tender works its line: the slab is reeled into its lane and can be walked across', async ({ page }) => {
   const errors = trackErrors(page);
