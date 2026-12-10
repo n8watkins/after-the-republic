@@ -11,3 +11,8 @@ A high-density pixel-art action RPG set after an AI-driven catastrophe. Explore 
 - [Development guidance](AGENTS.md)
 
 Status: pre-production. No game implementation yet. First goal: a five-minute playable vertical slice, then expand only where playtesting supports it.
+
+## License
+
+Source code is released under the [MIT License](LICENSE).
+Art, audio, voice recordings, writing, design documents and the name "After the Republic" are copyright Nathan Watkins, all rights reserved, and are not covered by the MIT License.
