@@ -25,7 +25,7 @@ function salvageOnFarBank(x: number, y: number): WorldState {
   s.flags['inspected:counterweight'] = true;
   s.tender.health = 0;
   s.outcome = 'salvage';
-  placeExplorer(s, 'farbank', { x, y, facing: 'right' });
+  placeExplorer(s, 'farbank', { id: 'here', x, y, facing: 'right' });
   return s;
 }
 
@@ -55,7 +55,7 @@ describe('death: the body, the successor, the card', () => {
     const s = createInitialState();
     addItem(s, 'pry-bar');
     s.equipped = s.inventory[0]?.uid ?? null;
-    placeExplorer(s, 'gallery', { x: 300, y: 300, facing: 'right' });
+    placeExplorer(s, 'gallery', { id: 'here', x: 300, y: 300, facing: 'right' });
     const body = commitDeath(s, { roomId: 'gallery', x: 300, y: 300 });
     expect(body).toMatchObject({ id: 'body-1', name: 'Ines', cloak: 'ochre', roomId: 'gallery', x: 300, y: 300, items: [], washed: false, looted: false });
     expect(body.place).toBe('in the gallery');
@@ -90,7 +90,7 @@ describe('death: the body, the successor, the card', () => {
   it('washes a body nobody could reach to the gallery near bank, on open floor', () => {
     // Salvage, ledge C: only the spool reaches it, and the spool is on the body.
     const s = salvageOnFarBank(700, 240);
-    expect(reachableWithNothing(s, 'farbank', { x: 700, y: 240 })).toBe(false);
+    expect(reachableWithNothing(s, 'farbank', { id: 'here', x: 700, y: 240 })).toBe(false);
     const body = commitDeath(s, { roomId: 'farbank', x: 700, y: 240 });
     expect(body.roomId).toBe('gallery');
     expect(body.washed).toBe(true);
@@ -127,7 +127,7 @@ describe('death: the body, the successor, the card', () => {
     const s = createInitialState();
     addItem(s, 'pry-bar');
     for (let i = 0; i < 6; i += 1) {
-      placeExplorer(s, 'gallery', { x: 556, y: 274, facing: 'up' });
+      placeExplorer(s, 'gallery', { id: 'here', x: 556, y: 274, facing: 'up' });
       commitDeath(s, { roomId: 'gallery', x: 556, y: 274 });
     }
     expect(s.bodies).toHaveLength(6);
@@ -137,7 +137,7 @@ describe('death: the body, the successor, the card', () => {
       expect(clearOfSolids(s, 'gallery', a)).toBe(true);
       for (const b of s.bodies.slice(i + 1)) expect(distance(a, b)).toBeGreaterThanOrEqual(BODY.spacing - 0.5);
     }
-    expect(bodyNear(s, 'gallery', { x: 556, y: 274 })).not.toBeNull();
+    expect(bodyNear(s, 'gallery', { id: 'here', x: 556, y: 274 })).not.toBeNull();
     expect(s.explorer.name).toBe(explorerFor(7).name);
   });
 
@@ -185,10 +185,10 @@ describe('the keepsake', () => {
   it('is delivered to the bench once, at camp, and named on the end card', () => {
     const s = createInitialState();
     addItem(s, 'tooth');
-    placeExplorer(s, 'gallery', { x: 300, y: 300, facing: 'down' });
+    placeExplorer(s, 'gallery', { id: 'here', x: 300, y: 300, facing: 'down' });
     expect(deliverKeepsake(s)).toBe(false);
     expect(keepsakeLine(s)).toBeNull();
-    placeExplorer(s, 'camp', { x: 300, y: 300, facing: 'down' });
+    placeExplorer(s, 'camp', { id: 'here', x: 300, y: 300, facing: 'down' });
     expect(deliverKeepsake(s)).toBe(true);
     expect(hasItem(s, 'tooth')).toBe(false);
     expect(hasFlag(s, FAR_FLAGS.keepsakeHome)).toBe(true);
