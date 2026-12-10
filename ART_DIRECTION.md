@@ -1,6 +1,8 @@
 # Art direction | The Drawbridge
 
-Companion to [PRD](PRD.md). These are candidate treatments and production prompts. Choose after viewing the room at its real play size.
+Companion to [PRD](PRD.md). These are treatments and production prompts.
+
+**Decided in PRD v0.3:** the treatment is Ceramic Depths, and the production method in the PRD's "Art method" section (painted backdrops, a tender built from parts, a small cloaked explorer) replaces the hand-animation and tester-selection steps below. The other two treatments are kept for reference.
 
 ## Visual references and what to study
 
