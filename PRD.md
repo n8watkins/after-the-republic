@@ -1,85 +1,84 @@
-# After the Republic — Game PRD v0.1
-Date: December 9, 2026 (PT) · Working title · Jam deadline December 18
+# After the Republic | Jam PRD v0.2
 
-## Pitch
-A 2D action RPG set after an AI-driven disaster. Explore abandoned underground infrastructure, defeat machines, recover their equipment, and return with discoveries that rebuild your settlement. If you die, a new explorer inherits the world you left behind — including your predecessor's remains.
+Working title. Design proposal for the December 18 browser jam. Numeric targets are first-playtest settings. The benchmark encounter and its dialogue are original working material.
 
-## Goals and creative priorities
-1. Exploration first: curiosity, discovery, risk, escape, and returning with something valuable.
-2. A distinctive voice showcase: memorable performances integrated into gameplay; not constant exposition.
-3. Responsive, immediately fun combat: movement, aim, dodge, readable attacks, melee and ranged builds.
-4. Cohesive high-density pixel art, original retro-industrial sci-fi visual identity.
-5. Scalable content through reusable rooms, enemies, weapons and encounters.
-6. A complete browser game in one week; ship early and reserve time for review.
+## Player promise
 
-## Player experience
-Start in a small survivor camp. Choose equipment and descend into a nearby underground facility. Explore physically, discover rooms and strange machines, acquire visible enemy equipment, take calculated risks, escape or die, and deliver discoveries home. The settlement visibly improves automatically. A new facility depth or capability becomes accessible. Repeat.
+Go beneath a settlement built from salvaged machinery. Find a robot with a tool you want. Hear what it uses that tool for. Decide what to do with that knowledge. The site remembers the result even if a different explorer comes back.
 
-## Signature mechanics
-- **Visible salvage:** the actual weapon or module an enemy carries can be obtained after its defeat. Equipment can enable traversal or interaction, not only higher damage. E.g. a cutting tool opens an otherwise sealed passage.
-- **Irreplaceable technology:** selected devices have finite charge or wear, cannot be manufactured or repaired, and have discoverable limitations. The player chooses when to spend their power.
-- **Risk and escape:** ordinary exits are available throughout an expedition; occasional telegraphed lockdowns, malfunctioning elevators or awakened guardians change the escape route. Never require unavoidable random death. Let retreat be a valid tactic.
-- **Persistent world, mortal characters:** on death archive the explorer and create a lootable corpse at the death location. Keep settlement gains, stashed gear, discovered routes and durable world changes. Lose character XP/perks and carried gear until reclaimed. Offer 3 randomized successors with distinct traits and a basic viable loadout. No family-tree/aging simulation. Save atomically to prevent duplication or lost progress.
-- **Automatic home progression:** discoveries delivered at camp trigger visible improvements and useful services. No manual construction, population micromanagement or city economy. Three stages maximum for the jam.
+For players who enjoy discovering what a place does, hearing unusual characters, and choosing when a fight is worth the risk. The first complete release is one expedition with two materially different resolutions, a safe return, and a playable recovery path after death. Target 5–10 minutes on a first successful visit. Expand only after strangers voluntarily try the other route.
 
-## Combat and RPG
-Top-down real-time 2D. WASD movement, mouse aim, primary attack, dodge (Space), interact (E), swap weapon (Q), optional device (F). Dodge has cooldown and a short invulnerability window; use clear encounter telegraphs and forgiving starter difficulty. Melee and ranged are equally viable; equipment and simple perks define builds rather than locked classes. Prototype a third tech-oriented playstyle only after the first two work. Aim for impactful hits, clear enemy feedback, and low input latency. Avoid complicated melee combos or large skill trees.
-Attributes/traits can affect damage, health, dodge recovery, technical ability and exploration. Start with 3 useful perks and measure whether they matter before expanding.
+## World and perspective
 
-## Voice as a design pillar
-Showcase range and quality, not total dialogue minutes. Use original, licensed synthetic voices (e.g. ElevenLabs) and record/generate assets ahead of time.
-- Companion/operator on radio: practical warnings, contextual reactions to discoveries and evacuation.
-- Machine voices: distinct personalities (cold service robot, degraded security unit, unsettling intact intelligence); enemy tells and shutdown lines.
-- Settlement residents: personal reactions to salvaged technology, loss of a previous explorer, an upgraded home.
-- Recovered recordings: brief contradictory accounts of the disaster; optional rather than required for understanding.
-- One flagship encounter: a machine speaks before and during a fight, reacts to damage or retreat, and changes its delivery as its state changes. Its words convey information or personality, not just flavor.
-- Audio tests: compare clean vs radio-processed lines, emotional vs restrained performance, state-reactive vs ambient lines. A/B test with subtitles and mute.
-- Captions for every meaningful line, readable speaker labels, audio controls, no unskippable long dialogue, no need for microphone. Sound-independent cues for threats.
-- Pre-generated compressed audio; trigger via events with cooldowns/priority so overlapping lines never obscure gameplay. No client API keys or runtime network dependency. Track provider/voice permission/asset provenance; avoid imitating identifiable people.
+Advanced automation outlasted the institutions that built it. Human enclaves preserve expertise through apprenticeship, shared tools and radio contact. Underground facilities still manufacture components. A newly printed joint on a centuries-old machine says more about the intervening years than an introductory timeline.
 
-## Art direction
-Original high-density top-down pixel art: industrial deterioration, analog signage, concrete, weathered steel, desaturated earth tones and concentrated color accents marking unusual technology. Strong silhouettes and readable attacks. Aim for consistent 32px world tile grid and larger detailed sprites; confirm scale in a mock room before committing. Pixel-perfect nearest-neighbor scaling where practical, responsive camera and UI. Use original sprite/tileset assets, layered lights and restrained particles. Avoid copying any existing game assets, UI or maps. Art references are inspiration only.
+Explore and fight on an orthogonal floor grid drawn from a three-quarter overhead view. At the lift threshold, a single wide illustration reveals the scale of the buried works. At conversation distance, a large portrait shares the screen with the room. Retain the player's position, facing and visible exit throughout the exchange. Resume movement immediately on leaving dialogue. A side-view composition is worth testing for the establishing shot. A second movement or physics system would exceed the week.
 
-## Prototype experiments (first 24–48 hours)
-- Combat sandbox: one room, melee/ranged, dodge, one robot. Test responsiveness and readability.
-- Visible salvage: defeat robot, equip its actual weapon, open a route you couldn't access.
-- Voice encounter: 3 distinct voice styles, context-triggered lines and subtitles; test whether voice makes a robot encounter memorable.
-- Escape surprise: one lockdown with a fair alternate exit.
-- Death and inheritance: force a death, pick successor, return and recover corpse gear.
-Gate: if the 5-minute loop is not fun with rough art, fix it before adding maps or lore.
+## First expedition | The Drawbridge
 
-## Jam release scope
-Must ship: camp, 1–2 underground facilities (reusable rooms), 3 robot archetypes, 2 melee weapons, 3 ranged weapons, 2 utility devices, 3 perks, 2–3 successor traits sets, 1 lockdown scenario, persistent corpse, 2 home upgrades, one clear objective (restore an underground power/communications system), complete end screen/continue. 15–25 minute first playthrough is a design target, not a rule. Include tutorial through gameplay and restart.
-Should ship: 3 depths, more modular loot, 5–8 characters/voice identities, optional logs, memorial.
-Stretch: procedural room permutations, tech build, additional factions and areas. Cut these first if time is short.
-Out of scope: open world, city builder, complex politics, multiplayer, extensive story, live LLM NPCs, complex crafting.
+The enclave's footbridge has washed out. Its replacement span lies across the river, too heavy to draw home. Below ground a cable tender carries a detachable magnetic spool capable of hauling it. The tender also uses the spool to keep a flooded service crossing open. These facts should be visible before the player commits.
 
-## Technical approach (proposed)
-Phaser 3 + TypeScript + Vite; use lightweight HTML UI or Phaser UI to avoid unnecessary complexity. Static build, bundled assets, local versioned save with recovery/reset. Keep content data-driven, using typed definitions of weapons, modules, rooms, enemy behaviors and voice events. Separate renderer/input from persistent game state. Stable entity/item IDs; seeded encounter variation. Pure rules for salvage, death and unlocks; test them independently.
-Proposed components: game scenes (camp, expedition, death/selection), combat, equipment, map, voice/audio, world/settlement/legacy state and content registries. Prefer small vertical slices over parallel unintegrated systems.
+| Beat | What the player does | What they see or hear |
+|---|---|---|
+| Camp | Pass the slack bridge cable on the way to the lift. Choose a pry bar or short-range pulse sidearm. | A rigger tests the cable, listens, and says “Still on the far bank. I can hear the hook.” |
+| Descent | Walk to the gallery. Mark the way back. | A tiny explorer crosses the foreground of an immense winding drum. A fresh white ceramic replacement tooth interrupts the worn gear ring. |
+| Discovery | Watch the tender fire its spool across the channel and reel a slab into place. | Same silhouette, sound and travel arc that the equipped item will use later. Let the player notice it before displaying the pickup name. |
+| Investigation | Follow the moving cable to a jammed counterweight. Inspect its bent retaining pin. | Scraped paint shows the intended direction of travel. Inspection unlocks a specific proposal in conversation. |
+| Decision | Ask for help, attack the tender, or withdraw. | The tender answers through a little speaker aimed at the water. It calls the slab “the road.” |
+| Return | Deliver the portable spool or reconnect the tender's surface drive. | The same camp map gains a walkable bridge. The source of its power and the next greeting distinguish the outcomes. |
 
-## One-week plan (Pacific time)
-- Dec 9–10: project setup, art/voice experiments, playable movement, attack/dodge.
-- Dec 11: one complete room encounter, visible salvage, melee/ranged.
-- Dec 12: expedition exit/lockdown, camp upgrades, death/successor/corpse loop.
-- Dec 13: end-to-end 5-minute slice; playtest and decide which features to cut.
-- Dec 14–15: expand content and flagship voice encounter; integrate original art and sound.
-- Dec 16: complete game release candidate, upload preview, test review and publish eligible build.
-- Dec 17: fix issues, gameplay polish and regression checks.
-- Dec 18: buffer for review; final submission well before 11:59 PM PT.
-This is a proposed schedule, not an estimated guarantee. Freeze features by Dec 16.
+### Two resolutions worth playing
 
-## Acceptance criteria
-- Within 60 seconds a new player can move, dodge, attack and discover a meaningful object.
-- Melee and ranged can beat the first encounter, and dodge timing is legible.
-- Defeated weapon-bearing enemy drops the equipment it used; player can equip it and use it.
-- Player can retreat, survive a lockdown via a discoverable alternative, or die.
-- Death retains settlement progress; successor can recover prior corpse exactly once. Reload preserves state.
-- Returning with an artifact visibly upgrades home and changes a capability.
-- Voice triggers respond to meaningful game states, have subtitles, and remain optional to comprehension.
-- A complete short run has clear objective, satisfying payoff, and replay path.
-- Keyboard/mouse, responsive desktop rendering, no login, no external network requirement to start.
-- Target initial download <50 MB, playable <10 s, median 45+ fps at 1080p; verify all five required viewports. See JAM_RULES.md.
+**Take the spool.** The tender braces, marks a straight firing lane, launches, then pauses to rewind. A melee explorer can dodge across the lane and close during rewind. A ranged explorer can use a pier for cover and fire during recovery. Defeat guarantees its identifiable spool. Equip it and use a marked anchor to cross the channel. At camp, mount it long enough to haul the bridge into place, then take it back. The player owns the tool. On revisiting the gallery the tender is silent and its service crossing has sagged.
 
-## Open decisions
-Working title, exact art scale/palette and combat tuning, artifact rules, successor traits, final narrative and the cause of the disaster. Only settle narrative details when they serve the gameplay.
+**Free the counterweight.** Find the bent pin, ask the tender to slacken its line, and move the pin during the slack interval. No permanent class or item gate. The counterweight takes the slab's load, freeing the tender to drive the surface cable. The camp gets a working bridge and the underground crossing stays usable. The spool remains on the tender. On a return visit it recognizes the enclave's radio call and offers a lift across. This route trades portable equipment for a durable relationship and route.
+
+**Retreat.** Keep carried finds if you reach camp. Inspecting a clue survives departure. The machine reholsters after losing contact. A player arriving without understanding the room can come back prepared. Every route should remain intelligible with audio muted.
+
+## Voice and decision design
+
+Two principal voices are enough for the slice. Cast the rigger with dry warmth, short breaths after physical effort, and the vocabulary of someone who works with tension every day. Cast the tender as an attentive operator who has spent a long time listening. Its voice can be soft and precise even when the chassis is huge. Record clean performances first. Apply a light speaker treatment after selecting the take.
+
+| Trigger | Original audition line | Performance direction |
+|---|---|---|
+| First greeting | “Mind the yellow step. It used to be a little higher.” | Routine courtesy. The machine assumes you belong here. |
+| Ask for spool | “You can have it when someone else holds the road.” | A practical answer. Leave room for the player to hear an offer or a refusal. |
+| Counterweight inspected | “You found the pin? Good. When I say slack, pull.” | First hint of professional trust. |
+| Slack interval | “Now. Easy … there.” | Match delivery to movement. Also show a slack cable and visual prompt. |
+| Threat | “Behind the pier, please. Last time I missed.” | One warning before hostility. Give the player time to leave. |
+| Successor arrives after a death here | “There were two sets of steps coming in. Only yours are going out.” | Quiet concern. Play once when the successor reaches the body. |
+| Camp, alliance outcome | “That's someone on the other end. Feel it? Three short pulls.” | Rigger realizes the machine is responding. |
+| Camp, salvage outcome | “That'll hold. Where'd you find a spool with a coat of fresh paint?” | Genuine curiosity. Leave judgment to the player. |
+
+Budget 16–24 short clips including variants. Keep the explorer's replies as selectable text. Give each clip a speaker, subtitle, event, required world flags, priority and replay rule. Never overlap conversations. Suppress repeated warnings and suspend hostile timers while a choice is open. Allow skipping and replaying a critical line. Store clips locally in the build and track voice model, license, generation date and edits. One quiet stretch after the encounter lets the player hear its consequence.
+
+## RPG rules and persistent state
+
+- **Controls.** WASD moves, mouse aims, primary click attacks, Space dodges, E interacts, Q swaps equipped weapon, Esc closes dialogue or pauses. Support keyboard selection and readable focus in every choice.
+- **Builds.** Starter loadout changes spacing. Start melee with faster dodge recovery or ranged with a faster reload. Both can negotiate and complete the expedition. First successful extraction offers a choice of one movement or equipment perk. Tune for a visible difference on the next trip.
+- **Failure.** Zero health ends that explorer's life. Move carried item instances into a body at the last reachable floor coordinate. Inspecting the body shows name, trait, cause and possessions. Transfer loot once, keep the memorial record. Offer three named successors with one visible randomized trait and serviceable starter gear.
+- **Inheritance.** Save discoveries, durable routes, machine disposition, camp upgrades and corpses across generations. Personal perks expire at death. Never place an essential objective exclusively behind a door requiring the dropped item. Several deaths in the same place must remain recoverable.
+- **Lockdown.** For a second encounter only, test an optional sealed chamber. Warn with a closing gate and a visible mechanical override before commitment. Verify the escape works with either starter loadout. Seasons and visitors conditional on season plus death location belong in the future backlog.
+- **Rare equipment.** Later finds may have finite, irreplaceable charges. Display remaining uses before commitment. The first spool is a reusable teaching item so experimentation cannot make the expedition unwinnable.
+
+## Build plan and boundaries
+
+Phaser 3, TypeScript and Vite. Ship static assets and a versioned local save. Represent each room, interactable, item definition and encounter with stable IDs. Store unique item instances separately from equipment definitions. Use the same spool behavior for the tender and explorer. Encode the two encounter outcomes as mutually exclusive states. Save death/inventory transfer, extraction and camp upgrades as complete transactions. Restore health and position safely after a page reload. Write tests specifically for repeated transfers, duplicate upgrades and interrupted transitions.
+
+| Day | Deliverable | Pass condition |
+|---|---|---|
+| 1 | Graybox gallery, starter movement, collision, dodge, sample voice and three art treatments | Recognize the explorer, spool, exit and threat lane at actual browser size. |
+| 2 | One enemy with both combat approaches and guaranteed salvage | Equip the same tool you saw and use it across a gap. |
+| 3 | Counterweight puzzle, voice branches, retreat, camp before/after | Two playthroughs finish in observably different states. |
+| 4 | Death, successor choice, body and save/reload | Recover a previous explorer's item once across a browser refresh. |
+| 5 | Final scene, portraits, reactive recordings, captions and mix | A blind tester can follow the encounter both with sound and muted. |
+| 6 | External playtest, accessibility, resize and startup profiling | Fix blockers before adding content. |
+| 7 | Complete candidate and submission checks | Play from a fresh save to credits and through a successor run in the hosted preview. |
+
+Keep one camp, one underground site, one named machine and two voices until both outcomes work. Extra depths, procedural room generation, city management and a regional map can wait. When behind, cut the establishing shot, extra variants and optional lockdown first. Preserve the voice performance, salvage interaction, meaningful peaceful route and ending.
+
+## Playtest and release gates
+
+Recruit three fresh testers. Observe silently. Record when they notice the tool, how they discover the first choice, why they fought or helped, whether they found the exit, and what they think changed at home. Ask “What did you want to do when you first saw the machine?” and “What would make you come back?” If everyone shoots before hearing it, change the approach animation or first sightline. If everyone chooses repair because the game labels it virtuous, show the practical value of keeping the spool. If players miss the radio response, fix the mix before adding lines.
+
+Target a first meaningful action in 30 seconds. Check both branches and retreat from a clean save, death on each side of the crossing, repeated looting, reload after bridge repair, lost window focus, muted play and subtitle clipping. Boot without external services. Target under 50 MB before play, under 10 seconds to playable and 45+ median fps at 1080p. Review [jam requirements](JAM_RULES.md) before any submission. [Art guide and generation prompts](ART_DIRECTION.md).
