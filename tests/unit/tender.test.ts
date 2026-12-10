@@ -30,7 +30,7 @@ const FAR: Vec = { x: 112, y: 392 };
 const WATCHING: Vec = { x: 420, y: 300 };
 const BESIDE: Vec = { x: 556, y: 272 };
 
-function fresh(saved: TenderSaved = { health: TENDER.maxHealth, warned: false, defeated: false }): TenderSim {
+function fresh(saved: TenderSaved = { health: TENDER.maxHealth, warned: false, defeated: false, allied: false, offered: false }): TenderSim {
   return createTender(tenderSetupFor(gallery), saved);
 }
 
@@ -167,7 +167,7 @@ describe('warning, then hostility', () => {
     const t = holding();
     hit(t, 1);
     const saved = tenderSaved(t);
-    expect(saved).toEqual({ health: TENDER.maxHealth - 1, warned: true, defeated: false });
+    expect(saved).toEqual({ health: TENDER.maxHealth - 1, warned: true, defeated: false, allied: false, offered: false });
     const again = createTender(tenderSetupFor(gallery), saved);
     expect(again.health).toBe(TENDER.maxHealth - 1);
     until(again, (s) => s.phase === 'hold', input(WATCHING));
@@ -176,7 +176,7 @@ describe('warning, then hostility', () => {
 });
 
 function hostile(): TenderSim {
-  const t = fresh({ health: TENDER.maxHealth, warned: true, defeated: false });
+  const t = fresh({ health: TENDER.maxHealth, warned: true, defeated: false, allied: false, offered: false });
   until(t, (s) => s.phase === 'hold', input(WATCHING));
   hit(t, 1);
   return t;
@@ -278,16 +278,16 @@ describe('defeat', () => {
     run(t, 3000, input(BESIDE));
     expect(t.drift).toBe(TENDER.sunkDrift);
     expect(slabWalkable(t)).toBe(false);
-    expect(tenderSaved(t)).toEqual({ health: 0, warned: true, defeated: true });
+    expect(tenderSaved(t)).toEqual({ health: 0, warned: true, defeated: true, allied: false, offered: false });
     // A wreck never acts again.
     expect(run(t, 5000, input(BESIDE, { swing: swingFrom(BESIDE, 99) }))).toEqual([]);
   });
 
   it('can be defeated from working (warned, one hit left) and loads as a wreck', () => {
-    const t = fresh({ health: 1, warned: true, defeated: false });
+    const t = fresh({ health: 1, warned: true, defeated: false, allied: false, offered: false });
     until(t, (s) => s.phase === 'hold', input(WATCHING));
     expect(types(hit(t, 1))).toEqual(['hit', 'defeated', 'slab-released']);
-    const wreck = fresh({ health: 0, warned: true, defeated: true });
+    const wreck = fresh({ health: 0, warned: true, defeated: true, allied: false, offered: false });
     expect(wreck.mode).toBe('defeated');
     expect(wreck.drift).toBe(TENDER.sunkDrift);
     expect(slabWalkable(wreck)).toBe(false);

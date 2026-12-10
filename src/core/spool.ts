@@ -280,6 +280,18 @@ export function releaseSpool(sim: SpoolSim, speed: number = SPOOL.retractSpeed):
   if (sim.phase !== 'retracting') setPhase(sim, 'retracting');
 }
 
+/** Latched and holding at an anchor already (restoring a saved state, no flight). */
+export function latchNow(sim: SpoolSim, anchor: Anchor): void {
+  sim.from = { ...sim.mount };
+  sim.tip = { x: anchor.x, y: anchor.y };
+  sim.anchorId = anchor.id;
+  sim.dir = normalize({ x: anchor.x - sim.mount.x, y: anchor.y - sim.mount.y });
+  sim.planned = distance(sim.mount, anchor);
+  sim.traveled = sim.planned;
+  sim.end = 'anchor';
+  setPhase(sim, 'holding');
+}
+
 /** Put the spool straight back in the holder's hand (it was dropped). */
 export function stowNow(sim: SpoolSim): void {
   sim.tip = { ...sim.mount };

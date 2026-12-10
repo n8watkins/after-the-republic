@@ -1,6 +1,8 @@
 import type { ArtId } from '../artIds';
 import type { Rect, Vec } from '../geometry';
 import type { Anchor } from '../spool';
+import type { FactGated } from '../state';
+import type { ConversationId } from '../talk/conversations';
 
 export type RoomId = 'camp' | 'gallery';
 export type Facing = 'down' | 'up' | 'left' | 'right';
@@ -19,7 +21,7 @@ export interface Spawn {
  */
 export type ColliderKind = 'wall' | 'water' | 'cover' | 'prop';
 
-export interface Collider extends Rect {
+export interface Collider extends Rect, FactGated {
   id: string;
   kind: ColliderKind;
 }
@@ -52,23 +54,23 @@ export interface Area extends Rect {
   kind: AreaKind;
 }
 
-/** Entering a zone emits `zone:<id>` once per entry. */
-export interface Zone extends Rect {
+/** Entering a zone emits `zone:<id>` once per entry, while the zone is shown. */
+export interface Zone extends Rect, FactGated {
   id: string;
 }
 
-/** A drawn object. x,y is its anchor: bottom-center, at the floor line. */
-export interface Prop {
+/**
+ * A drawn object. x,y is its anchor: bottom-center, at the floor line.
+ * hiddenWhenFlag hides it (a taken pickup); shownWhenFlag shows it only once
+ * set (a dropped item). Both take world facts (see hasFact in state.ts).
+ */
+export interface Prop extends FactGated {
   id: string;
   art: ArtId;
   x: number;
   y: number;
   /** Floor-level props draw under characters; standing props sort by y. */
   layer: 'floor' | 'standing';
-  /** Hidden once this world flag is set (for example a taken pickup). */
-  hiddenWhenFlag?: string;
-  /** Hidden until this world flag is set (for example a dropped item). */
-  shownWhenFlag?: string;
   /** Character sheets animate their idle frames. */
   animate?: boolean;
   flipX?: boolean;
@@ -76,7 +78,7 @@ export interface Prop {
   shadow?: boolean;
 }
 
-interface InteractableBase {
+interface InteractableBase extends FactGated {
   id: string;
   /** Where the player must stand near, in room pixels. */
   x: number;
@@ -84,10 +86,6 @@ interface InteractableBase {
   radius: number;
   /** Verb shown after the E key, in American English. */
   prompt: string;
-  /** Not offered until this flag is set. */
-  shownWhenFlag?: string;
-  /** Not offered once this flag is set. */
-  hiddenWhenFlag?: string;
 }
 
 export interface PickupInteractable extends InteractableBase {
@@ -102,15 +100,30 @@ export interface LiftInteractable extends InteractableBase {
   to: { room: RoomId; spawn: string };
 }
 
+/** Opens a conversation (src/core/talk). */
 export interface TalkInteractable extends InteractableBase {
   kind: 'talk';
-  /** Emits `interact:<id>` for the voice director. */
+  conversation: ConversationId;
 }
 
-export type Interactable = PickupInteractable | LiftInteractable | TalkInteractable;
+/** Looks closely at something: sets a flag (saved) and shows a short note. */
+export interface InspectInteractable extends InteractableBase {
+  kind: 'inspect';
+  /** A note conversation (no speaker) to show. */
+  conversation: ConversationId;
+  setsFlag: string;
+}
+
+/** Something a room feature handles in code (mounting the spool on the winch). */
+export interface ActionInteractable extends InteractableBase {
+  kind: 'action';
+  action: 'mount-spool';
+}
+
+export type Interactable = PickupInteractable | LiftInteractable | TalkInteractable | InspectInteractable | ActionInteractable;
 
 /** A visible line such as the slack bridge cable. Drawn in code. */
-export interface Cable {
+export interface Cable extends FactGated {
   id: string;
   from: Vec;
   to: Vec;

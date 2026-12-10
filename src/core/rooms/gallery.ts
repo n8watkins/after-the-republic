@@ -57,7 +57,8 @@ export const gallery: RoomDef = {
   props: [
     { id: 'lift', art: 'prop.lift', x: 112, y: 496, layer: 'floor' },
     { id: 'pier', art: 'prop.pier', x: 448, y: 336, layer: 'standing' },
-    { id: 'counterweight', art: 'prop.counterweight', x: 304, y: 84, layer: 'standing' },
+    // The counterweight, its pin and its cable are drawn and moved by RigView
+    // (src/scenes/views/rigView.ts) at RIG.counterweight.
     { id: 'far-anchor-1', art: 'prop.anchor', x: 784, y: 236, layer: 'standing' },
     { id: 'far-anchor-2', art: 'prop.anchor', x: 868, y: 412, layer: 'standing' },
     { id: 'near-anchor-north', art: 'prop.anchor', x: 604, y: 140, layer: 'standing' },
@@ -96,6 +97,29 @@ export const gallery: RoomDef = {
       takenFlag: 'taken:gallery.spool',
       shownWhenFlag: 'tender.defeated',
       hiddenWhenFlag: 'taken:gallery.spool',
+    },
+    {
+      // Offered only while the tender is calm (TenderEncounter decides).
+      id: 'gallery.tender',
+      kind: 'talk',
+      x: 548,
+      y: 272,
+      radius: 46,
+      prompt: 'Talk',
+      conversation: 'tender',
+      hiddenWhenFlag: 'tender.defeated',
+    },
+    {
+      // During the slack interval the same spot offers "Pull the pin".
+      id: 'gallery.pin',
+      kind: 'inspect',
+      x: 334,
+      y: 92,
+      radius: 22,
+      prompt: 'Inspect the pin',
+      conversation: 'note.pin',
+      setsFlag: 'inspected:counterweight',
+      hiddenWhenFlag: 'outcome:alliance',
     },
   ],
   cables: [],

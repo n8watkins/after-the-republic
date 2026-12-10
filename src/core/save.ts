@@ -1,6 +1,6 @@
 import { getItemDef } from './items';
 import { isRoomId } from './rooms';
-import type { WorldState } from './state';
+import { OUTCOMES, type Outcome, type WorldState } from './state';
 import { TENDER } from './tender';
 
 /**
@@ -10,7 +10,7 @@ import { TENDER } from './tender';
  * saves from a newer build, or that fail validation, are refused and the
  * stored data is left untouched.
  */
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 export const SAVE_KEY = 'after-the-republic.save';
 
 export interface SaveEnvelope {
@@ -33,6 +33,13 @@ export type MigrationTable = Readonly<Record<number, Migration>>;
 export const MIGRATIONS: MigrationTable = {
   // v2 (step 2): the cable tender's damage. A v1 save never met it.
   1: (state) => (isRecord(state) ? { ...state, tender: { health: TENDER.maxHealth } } : state),
+  // v3 (step 3): the outcome. A step 2 save with the tender defeated has
+  // already taken the salvage route; any other is still undecided.
+  2: (state) => {
+    if (!isRecord(state)) return state;
+    const flags = isRecord(state.flags) ? state.flags : {};
+    return { ...state, outcome: flags['tender.defeated'] === true ? 'salvage' : 'none' };
+  },
 };
 
 export type LoadResult =
@@ -120,5 +127,9 @@ export function isWorldState(value: unknown): value is WorldState {
   const t = value.tender;
   if (!isRecord(t) || !Number.isInteger(t.health)) return false;
   if ((t.health as number) < 0 || (t.health as number) > TENDER.maxHealth) return false;
+
+  if (!OUTCOMES.includes(value.outcome as Outcome)) return false;
+  // The two endings exclude each other: alliance never with a defeated tender.
+  if (value.outcome === 'alliance' && (value.flags as Record<string, boolean>)['tender.defeated'] === true) return false;
   return true;
 }

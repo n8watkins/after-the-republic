@@ -32,7 +32,15 @@ export interface WorldState {
    * or defeated, and whether its spool was taken, are flags (TENDER_FLAGS).
    */
   tender: { health: number };
+  /**
+   * How the demo went, in one field: still undecided, the spool taken by
+   * force, or the counterweight freed with the tender. Set once, never undone.
+   */
+  outcome: Outcome;
 }
+
+export type Outcome = 'none' | 'salvage' | 'alliance';
+export const OUTCOMES: readonly Outcome[] = ['none', 'salvage', 'alliance'];
 
 export const FIRST_EXPLORER_NAME = 'Ines';
 
@@ -41,6 +49,18 @@ export const TENDER_FLAGS = {
   defeated: 'tender.defeated',
   /** The dropped spool pickup's takenFlag (gallery data). */
   spoolTaken: 'taken:gallery.spool',
+} as const;
+
+/** World flags of the peaceful route and the camp after. */
+export const LOOP_FLAGS = {
+  /** The bent pin was inspected: the proposal is unlocked in conversation. */
+  pinInspected: 'inspected:counterweight',
+  /** The tender agreed to slacken its line when the explorer is at the pin. */
+  proposed: 'counterweight.proposed',
+  /** The camp bridge is in place (either ending). */
+  bridgeFixed: 'bridge.fixed',
+  /** The end card has been shown for this save. */
+  endCardSeen: 'endcard.seen',
 } as const;
 
 export function createInitialState(): WorldState {
@@ -53,6 +73,7 @@ export function createInitialState(): WorldState {
     voicePlayed: {},
     nextUid: 1,
     tender: { health: TENDER.maxHealth },
+    outcome: 'none',
   };
 }
 
@@ -61,23 +82,83 @@ export function tenderSavedFrom(state: Readonly<WorldState>): TenderSaved {
     health: state.tender.health,
     warned: hasFlag(state, TENDER_FLAGS.warned),
     defeated: hasFlag(state, TENDER_FLAGS.defeated),
+    allied: state.outcome === 'alliance',
+    offered: hasFlag(state, LOOP_FLAGS.proposed),
   };
 }
 
-export function recordTender(state: WorldState, saved: TenderSaved): void {
+/**
+ * Write the tender's lasting state. Defeat decides the outcome (salvage) in
+ * the same step. Alliance is committed with commitAlliance, never from here.
+ */
+export function recordTender(state: WorldState, saved: Pick<TenderSaved, 'health' | 'warned' | 'defeated'>): void {
+  if (state.outcome === 'alliance') return;
   state.tender.health = saved.health;
   if (saved.warned) state.flags[TENDER_FLAGS.warned] = true;
-  if (saved.defeated) state.flags[TENDER_FLAGS.defeated] = true;
+  if (saved.defeated) {
+    state.flags[TENDER_FLAGS.defeated] = true;
+    commitOutcome(state, 'salvage');
+  }
+}
+
+/** Set the outcome once. Returns false (and changes nothing) if one is already set. */
+export function commitOutcome(state: WorldState, outcome: Exclude<Outcome, 'none'>): boolean {
+  if (state.outcome !== 'none') return false;
+  state.outcome = outcome;
+  return true;
+}
+
+/**
+ * The pin is pulled: the alliance, saved as one step with where the explorer
+ * stands. Impossible once the tender has been defeated.
+ */
+export function commitAlliance(state: WorldState, at: { x: number; y: number }): boolean {
+  if (hasFlag(state, TENDER_FLAGS.defeated)) return false;
+  if (!commitOutcome(state, 'alliance')) return false;
+  state.explorer.x = at.x;
+  state.explorer.y = at.y;
+  return true;
 }
 
 export function hasFlag(state: Readonly<WorldState>, flag: string): boolean {
   return state.flags[flag] === true;
 }
 
-/** Whether a flag-gated prop or interactable is present in the world now. */
-export function isShown(state: Readonly<WorldState>, thing: { hiddenWhenFlag?: string; shownWhenFlag?: string }): boolean {
-  if (thing.shownWhenFlag && !hasFlag(state, thing.shownWhenFlag)) return false;
-  return !(thing.hiddenWhenFlag && hasFlag(state, thing.hiddenWhenFlag));
+/**
+ * A condition on the world, used by room data, voice lines and conversations:
+ *   outcome:<none|salvage|alliance>   the saved outcome
+ *   has:<itemId>                      the explorer carries the item
+ *   anything else                     a world flag
+ */
+export function hasFact(state: Readonly<WorldState>, fact: string): boolean {
+  if (fact.startsWith('outcome:')) return state.outcome === fact.slice('outcome:'.length);
+  if (fact.startsWith('has:')) return hasItem(state, fact.slice('has:'.length));
+  return hasFlag(state, fact);
+}
+
+/** One fact, or several that must all hold (shown) / any of which hides. */
+export type FactList = string | readonly string[];
+
+function facts(list: FactList | undefined): readonly string[] {
+  if (list === undefined) return [];
+  return typeof list === 'string' ? [list] : list;
+}
+
+export interface FactGated {
+  /** Shown only while every one of these facts holds. */
+  shownWhenFlag?: FactList;
+  /** Hidden once any of these facts holds. */
+  hiddenWhenFlag?: FactList;
+}
+
+/** Whether a fact-gated prop, collider, zone, cable or interactable is present in the world now. */
+export function isShown(state: Readonly<WorldState>, thing: FactGated): boolean {
+  if (!facts(thing.shownWhenFlag).every((f) => hasFact(state, f))) return false;
+  return !facts(thing.hiddenWhenFlag).some((f) => hasFact(state, f));
+}
+
+export function isGated(thing: FactGated): boolean {
+  return thing.shownWhenFlag !== undefined || thing.hiddenWhenFlag !== undefined;
 }
 
 export function hasItem(state: Readonly<WorldState>, defId: string): boolean {

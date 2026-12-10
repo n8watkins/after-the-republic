@@ -43,20 +43,37 @@ export const camp: RoomDef = {
     // The river, split around the walkable stub of the broken footbridge.
     { id: 'river-north', kind: 'water', x: 608, y: 64, w: 96, h: 148 },
     { id: 'river-south', kind: 'water', x: 608, y: 236, w: 96, h: 276 },
-    { id: 'river-break', kind: 'water', x: 640, y: 212, w: 64, h: 24 },
+    // Open water where the footbridge broke, until the span is drawn into place.
+    { id: 'river-break', kind: 'water', x: 640, y: 212, w: 64, h: 24, hiddenWhenFlag: 'bridge.fixed' },
     { id: 'shelter', kind: 'prop', x: 104, y: 140, w: 112, h: 36 },
     { id: 'winch', kind: 'prop', x: 512, y: 192, w: 32, h: 12 },
     { id: 'crate', kind: 'prop', x: 238, y: 336, w: 36, h: 12 },
     { id: 'rigger', kind: 'prop', x: 474, y: 222, w: 16, h: 8 },
   ],
-  zones: [{ id: 'camp.rigger', x: 392, y: 150, w: 210, h: 150 }],
+  zones: [
+    { id: 'camp.rigger', x: 392, y: 150, w: 210, h: 150 },
+    // Across the fixed bridge: the end card (once per save).
+    { id: 'camp.far-shore', x: 716, y: 64, w: 212, h: 448, shownWhenFlag: 'bridge.fixed' },
+  ],
+  // The span and the bridge cable are drawn and moved by CampWorks
+  // (src/scenes/CampWorks.ts): stranded, hauled into place, or in place.
   props: [
     { id: 'shelter', art: 'prop.shelter', x: 160, y: 178, layer: 'standing' },
     { id: 'footbridge', art: 'prop.footbridge', x: 600, y: 240, layer: 'floor' },
     { id: 'lift', art: 'prop.lift', x: 496, y: 492, layer: 'floor' },
-    { id: 'span', art: 'prop.span', x: 822, y: 250, layer: 'floor' },
     { id: 'far-post', art: 'prop.anchor', x: 760, y: 204, layer: 'standing' },
     { id: 'winch', art: 'prop.winch', x: 528, y: 205, layer: 'standing' },
+    // Salvage: the empty mounting bracket the spool hauled from.
+    {
+      id: 'winch-bracket',
+      art: 'prop.winch-bracket',
+      x: 528,
+      y: 206,
+      layer: 'standing',
+      shownWhenFlag: ['outcome:salvage', 'bridge.fixed'],
+    },
+    // Alliance: the line from below comes up through a sheave in the ground.
+    { id: 'sheave', art: 'prop.sheave', x: 574, y: 280, layer: 'floor', shownWhenFlag: 'outcome:alliance' },
     { id: 'crate', art: 'prop.crate', x: 256, y: 348, layer: 'standing' },
     {
       id: 'pry-bar',
@@ -80,7 +97,18 @@ export const camp: RoomDef = {
       takenFlag: 'taken:camp.pry-bar',
       hiddenWhenFlag: 'taken:camp.pry-bar',
     },
-    { id: 'camp.rigger', kind: 'talk', x: 482, y: 244, radius: 34, prompt: 'Listen' },
+    { id: 'camp.rigger', kind: 'talk', x: 482, y: 244, radius: 34, prompt: 'Talk', conversation: 'rigger' },
+    {
+      id: 'camp.winch',
+      kind: 'action',
+      action: 'mount-spool',
+      x: 528,
+      y: 224,
+      radius: 24,
+      prompt: 'Mount the spool on the winch',
+      shownWhenFlag: ['outcome:salvage', 'has:spool'],
+      hiddenWhenFlag: 'bridge.fixed',
+    },
     {
       id: 'camp.lift',
       kind: 'lift',
@@ -91,6 +119,6 @@ export const camp: RoomDef = {
       to: { room: 'gallery', spawn: 'from-lift' },
     },
   ],
-  cables: [{ id: 'bridge-cable', from: { x: 534, y: 186 }, to: { x: 760, y: 182 }, sag: 30, sway: 2 }],
+  cables: [],
   anchors: [],
 };

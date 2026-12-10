@@ -22,14 +22,23 @@ export const ART_IDS = [
   'prop.lift',
   'prop.pier',
   'prop.counterweight',
+  'prop.counterweight-rails',
+  'prop.pin',
   'prop.anchor',
   'prop.winch',
+  'prop.winch-bracket',
+  'prop.sheave',
   'prop.shelter',
   'prop.crate',
   'prop.span',
   'prop.footbridge',
   'room.camp.backdrop',
   'room.gallery.backdrop',
+  /** Speaking portraits, 64x64, shown large in the conversation panel. */
+  'portrait.tender.neutral',
+  'portrait.tender.attentive',
+  'portrait.tender.alarmed',
+  'portrait.rigger',
 ] as const;
 
 export type ArtId = (typeof ART_IDS)[number];
