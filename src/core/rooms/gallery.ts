@@ -104,7 +104,7 @@ export const gallery: RoomDef = {
       kind: 'talk',
       x: 548,
       y: 272,
-      radius: 46,
+      radius: 56,
       prompt: 'Talk',
       conversation: 'tender',
       hiddenWhenFlag: 'tender.defeated',

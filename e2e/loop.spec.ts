@@ -200,12 +200,13 @@ test('the alliance route from camp to the end card, with reloads along the way',
   await page.keyboard.press('Enter');
   await expect.poll(() => talk(page)).toBeNull();
   expect((await state(page))?.flags['inspected:counterweight']).toBe(true);
+  const stood = await explorer(page);
 
   // Reload: the inspection is remembered, and the explorer is where they stood.
   await reload(page);
   expect((await state(page))?.flags['inspected:counterweight']).toBe(true);
   const back = await explorer(page);
-  expect(Math.hypot(back.x - PIN_SPOT.x, back.y - PIN_SPOT.y)).toBeLessThan(6);
+  expect(Math.hypot(back.x - stood.x, back.y - stood.y)).toBeLessThan(1);
 
   // Propose freeing the counterweight.
   await walkToTender(page);

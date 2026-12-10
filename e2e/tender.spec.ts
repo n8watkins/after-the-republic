@@ -288,10 +288,10 @@ test('at zero health the explorer is put back at the lift, whole, and the tender
   await walkTo(page, BESIDE.x, BESIDE.y);
   await clickRoom(page, TENDER_BODY.x, TENDER_BODY.y);
   await expect.poll(async () => (await tender(page)).mode).toBe('hostile');
-  // Stand in the lane and take the hit.
-  await waitForTender(page, (t) => t.phase === 'launch' || t.phase === 'rewind', 10_000);
-  await expect.poll(() => page.evaluate(() => window.__atr?.transitioning()), { timeout: 5000 }).toBe(true);
-  await expect.poll(() => page.evaluate(() => window.__atr?.state().explorer.health), { timeout: 5000 }).toBe(5);
+  // Stand in the lane and take the hit. The launch and the fade are short
+  // enough for a slow runner's polls to miss, so wait for the outcome itself:
+  // health back from 1 to full.
+  await expect.poll(() => page.evaluate(() => window.__atr?.state().explorer.health), { timeout: 15_000 }).toBe(5);
   await waitForRoom(page, 'gallery');
   const e = await explorer(page);
   expect([e.x, e.y]).toEqual([112, 392]);
