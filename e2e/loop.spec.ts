@@ -7,6 +7,7 @@ import {
   gallerySave,
   pressInteract,
   tender,
+  trackErrors,
   waitForRoom,
   waitForTender,
   walkTo,
@@ -29,12 +30,6 @@ async function snap(page: Page, name: string): Promise<void> {
   if (!shots) return;
   const v = page.viewportSize();
   await page.screenshot({ path: `${shots}/loop-${name}-${v?.width}x${v?.height}.png` });
-}
-
-function trackErrors(page: Page): string[] {
-  const errors: string[] = [];
-  page.on('pageerror', (e) => errors.push(e.message));
-  return errors;
 }
 
 const talk = (page: Page) => page.evaluate(() => window.__atr?.talk() ?? null);

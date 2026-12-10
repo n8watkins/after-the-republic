@@ -1,5 +1,16 @@
 import { expect, test, type Page } from '@playwright/test';
-import { bootWithSave, clickRoom, explorer, gallerySave, pressInteract, tender, waitForRoom, waitForTender, walkTo } from './helpers';
+import {
+  bootWithSave,
+  clickRoom,
+  explorer,
+  gallerySave,
+  pressInteract,
+  tender,
+  trackErrors,
+  waitForRoom,
+  waitForTender,
+  walkTo,
+} from './helpers';
 
 /**
  * Death and the successor (PRD step 4), by real keys and mouse: the fall,
@@ -14,12 +25,6 @@ async function snap(page: Page, name: string): Promise<void> {
   if (!shots) return;
   const v = page.viewportSize();
   await page.screenshot({ path: `${shots}/death-${name}-${v?.width}x${v?.height}.png` });
-}
-
-function trackErrors(page: Page): string[] {
-  const errors: string[] = [];
-  page.on('pageerror', (e) => errors.push(e.message));
-  return errors;
 }
 
 async function state(page: Page) {

@@ -363,7 +363,8 @@ export class RoomScene extends Phaser.Scene {
    */
   private onPause(paused: boolean): void {
     if (paused) {
-      this.sys.pause();
+      // Already stopped (the title holds the scene too): Phaser would warn.
+      if (this.sys.isActive()) this.sys.pause();
     } else {
       // Nothing held or pressed before the stop carries over: no stuck keys, no stale clicks.
       this.input.keyboard?.resetKeys();

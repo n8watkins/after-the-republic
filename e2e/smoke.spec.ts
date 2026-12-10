@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { boot, clickNearExplorer, explorer, pressInteract, pushUntilBlocked, room, waitForRoom, walkTo } from './helpers';
+import { boot, clickNearExplorer, explorer, pressInteract, pushUntilBlocked, room, trackErrors, waitForRoom, walkTo } from './helpers';
 
 test('camp to gallery and back: pickup, voice line, lift, collision, dodge, swing', async ({ page }) => {
   const foreignRequests: string[] = [];
@@ -7,8 +7,7 @@ test('camp to gallery and back: pickup, voice line, lift, collision, dodge, swin
     const url = new URL(r.url());
     if (!['127.0.0.1', 'localhost'].includes(url.hostname) && url.protocol !== 'data:') foreignRequests.push(r.url());
   });
-  const errors: string[] = [];
-  page.on('pageerror', (e) => errors.push(e.message));
+  const errors = trackErrors(page);
 
   await boot(page);
   expect(await room(page)).toBe('camp');

@@ -14,7 +14,7 @@ import {
   walkToLip,
   type Ledge,
 } from './farbankRoute';
-import { bootWithSave, clickRoom, gallerySave, pressInteract, waitForRoom, walkTo } from './helpers';
+import { bootWithSave, clickRoom, gallerySave, pressInteract, trackErrors, waitForRoom, walkTo } from './helpers';
 
 /**
  * The far bank (PRD step 4), by real keys and mouse: three gaps crossed on
@@ -30,12 +30,6 @@ async function snap(page: Page, name: string): Promise<void> {
   if (!shots) return;
   const v = page.viewportSize();
   await page.screenshot({ path: `${shots}/farbank-${name}-${v?.width}x${v?.height}.png` });
-}
-
-function trackErrors(page: Page): string[] {
-  const errors: string[] = [];
-  page.on('pageerror', (e) => errors.push(e.message));
-  return errors;
 }
 
 const salvageSave = () =>
