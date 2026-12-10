@@ -29,8 +29,12 @@ import {
 export const TENDER = {
   /** Feet center in the gallery's bay. */
   home: { x: 556, y: 252 },
-  /** Floor footprint the explorer cannot walk through (alive or wrecked). */
-  collider: { x: 526, y: 240, w: 60, h: 14 },
+  /**
+   * Floor footprint the explorer cannot walk through (alive or wrecked). It
+   * is wider than the shell by the explorer's half width, so standing beside
+   * the tender never puts the explorer's sprite across its legs and horn.
+   */
+  collider: { x: 514, y: 240, w: 88, h: 14 },
   /** Where a swing can land, in body-center space (feet minus 16 px). */
   hurtbox: { x: 518, y: 198, w: 76, h: 52 },
   /**

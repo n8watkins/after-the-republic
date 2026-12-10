@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { CHROMIUM_ARGS } from './chromiumArgs';
 
 /** ATR_E2E_PORT lets parallel worktrees test side by side. */
 const PORT = Number(process.env.ATR_E2E_PORT ?? 5211);
@@ -21,7 +22,7 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
-      use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 720 }, launchOptions: { args: ['--mute-audio'] } },
+      use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 720 }, launchOptions: { args: CHROMIUM_ARGS } },
     },
   ],
   // Always test the built static bundle, the same files that ship.

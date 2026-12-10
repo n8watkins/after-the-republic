@@ -24,6 +24,12 @@ const smooth = (e0: number, e1: number, x: number) => {
 };
 
 /**
+ * Shading is painted in a few flat bands, as pixel art is, never as a smooth
+ * ramp: `t` (0 to 1) is snapped to `n` equal steps.
+ */
+const band = (t: number, n: number) => Math.round(Math.min(1, Math.max(0, t)) * n) / n;
+
+/**
  * The overlook (ART_DIRECTION.md prompt 4, from the far bank's lip): a winding
  * drum the size of a building, wound with cable, running off into the dark;
  * on its end a gear ring of worn ceramic teeth with one freshly made tooth,
@@ -43,9 +49,9 @@ export function drawOverlook(): PixelCanvas {
     for (let x = 0; x < W; x += 1) {
       c.px(x, y, '#04080B');
       const low = smooth(140, 360, y);
-      if (low > 0) c.px(x, y, '#0B1715', Math.round(low * 12) / 14);
+      if (low > 0) c.px(x, y, '#0B1715', band(low, 4) * 0.86);
       const glow = Math.max(0, 1 - Math.hypot((x - 360) / 320, (y - 410) / 150));
-      if (glow > 0) c.px(x, y, S.ochreDeep, Math.round(glow * glow * 12) / 26);
+      if (glow > 0) c.px(x, y, S.ochreDeep, band(glow * glow, 5) * 0.46);
     }
   }
   // Far piers of the hall, barely there, and one arch.
@@ -64,17 +70,17 @@ export function drawOverlook(): PixelCanvas {
   // The drum goes on up out of sight, and off into the dark to the east.
   for (let y = 0; y < H; y += 1) {
     const dark = 1 - smooth(-20, 250, y);
-    if (dark > 0) c.rect(0, y, W, 1, '#020507', Math.round(dark * 14) / 15);
+    if (dark > 0) c.rect(0, y, W, 1, '#020507', band(dark, 6) * 0.93);
   }
   for (let x = 430; x < W; x += 1) {
     const dark = smooth(430, 660, x);
-    c.rect(x, 0, 1, H, '#020507', Math.round(dark * 12) / 14);
+    c.rect(x, 0, 1, H, '#020507', band(dark, 8) * 0.86);
   }
-  // Dust in the light.
+  // Dust in the light: whole pixels at one of two strengths.
   for (let i = 0; i < 110; i += 1) {
     const x = 160 + rnd() * 380;
     const y = 170 + rnd() * 190;
-    c.px(x, y, rnd() < 0.7 ? S.porcelainShade : S.ochreLight, 0.12 + rnd() * 0.25);
+    c.px(x, y, rnd() < 0.7 ? S.porcelainShade : S.ochreLight, rnd() < 0.5 ? 0.2 : 0.35);
   }
 
   drawLedge(c);
@@ -91,7 +97,7 @@ function drawDrum(c: PixelCanvas, rnd: () => number): void {
   for (let y = 0; y < c.height; y += 1) {
     const v = (y - cy) / ry;
     // Lit from below and a little from the west, falling away upward.
-    const warm = smooth(-0.25, 0.95, v);
+    const warm = band(smooth(-0.25, 0.95, v), 4);
     for (let x = 0; x < c.width; x += 1) {
       const u = (x - cx) / rx;
       const d = Math.hypot(u, v);
@@ -110,7 +116,7 @@ function drawDrum(c: PixelCanvas, rnd: () => number): void {
         if (inWrap >= 1 && inWrap < 2) c.px(x, y, S.porcelainShade, 0.35 * warm);
         c.px(x, y, S.ochreShade, warm * 0.32);
         // The underside of the drum is in its own shadow.
-        if (v > 0.8) c.px(x, y, '#05090B', smooth(0.8, 1, v) * 0.7);
+        if (v > 0.8) c.px(x, y, '#05090B', band(smooth(0.8, 1, v), 3) * 0.7);
         continue;
       }
 
@@ -133,7 +139,7 @@ function drawDrum(c: PixelCanvas, rnd: () => number): void {
         c.px(x, y, col);
         c.px(x, y, S.ochreShade, warm * 0.38);
         // The near (west) rim catches cool light off the water far below.
-        if (u < 0) c.px(x, y, P.seaGlass, smooth(0.6, 1, -u) * 0.12);
+        if (u < 0) c.px(x, y, P.seaGlass, band(smooth(0.6, 1, -u), 3) * 0.14);
         continue;
       }
 
@@ -162,7 +168,7 @@ function drawDrum(c: PixelCanvas, rnd: () => number): void {
   const fa = freshK * pitch;
   const fx = cx + Math.cos(fa) * rx * (1 + tooth / 2);
   const fy = cy + Math.sin(fa) * ry * (1 + tooth / 2);
-  for (let r = 22; r >= 3; r -= 2) c.ellipse(fx, fy, r, r, S.porcelainBright, 0.03);
+  for (let r = 24; r >= 6; r -= 6) c.ellipse(fx, fy, r, r, S.porcelainBright, 0.07);
   for (let i = 0; i < 12; i += 1) c.px(fx - 2 + rnd() * 6, fy + 4 + rnd() * 14, S.porcelainBright, 0.3);
 }
 

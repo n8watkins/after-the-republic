@@ -20,6 +20,8 @@ export class VoiceAudio {
   muted = false;
 
   unlock(): void {
+    // Before the first key or click the browser refuses (and warns); wait for one.
+    if (!this.ctx && navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
     if (!this.ctx) {
       const Ctor = window.AudioContext as typeof AudioContext | undefined;
       if (!Ctor) return;

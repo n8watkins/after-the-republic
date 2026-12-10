@@ -32,7 +32,8 @@ export class BootScene extends Phaser.Scene {
       const canvas = document.createElement('canvas');
       canvas.width = pixels.width;
       canvas.height = pixels.height;
-      const ctx = canvas.getContext('2d');
+      // Phaser reads every canvas texture back once; a software canvas makes that cheap and quiet.
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
       if (!ctx) throw new Error('2D canvas unavailable');
       ctx.putImageData(new ImageData(new Uint8ClampedArray(pixels.data), pixels.width, pixels.height), 0, 0);
       const texture = this.textures.addCanvas(id, canvas);
