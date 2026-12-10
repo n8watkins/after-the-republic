@@ -1,6 +1,7 @@
 import { getItemDef } from './items';
 import { isRoomId } from './rooms';
 import type { WorldState } from './state';
+import { TENDER } from './tender';
 
 /**
  * Versioned save. A save is an envelope { version, savedAt, state }.
@@ -9,7 +10,7 @@ import type { WorldState } from './state';
  * saves from a newer build, or that fail validation, are refused and the
  * stored data is left untouched.
  */
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 export const SAVE_KEY = 'after-the-republic.save';
 
 export interface SaveEnvelope {
@@ -29,7 +30,10 @@ export interface SaveStorage {
 export type Migration = (state: unknown) => unknown;
 export type MigrationTable = Readonly<Record<number, Migration>>;
 
-export const MIGRATIONS: MigrationTable = {};
+export const MIGRATIONS: MigrationTable = {
+  // v2 (step 2): the cable tender's damage. A v1 save never met it.
+  1: (state) => (isRecord(state) ? { ...state, tender: { health: TENDER.maxHealth } } : state),
+};
 
 export type LoadResult =
   | { ok: true; state: WorldState; migratedFrom: number | null }
@@ -112,5 +116,9 @@ export function isWorldState(value: unknown): value is WorldState {
   if (!isRecord(value.flags) || !Object.values(value.flags).every((f) => typeof f === 'boolean')) return false;
   if (!isRecord(value.voicePlayed)) return false;
   if (!Object.values(value.voicePlayed).every((n) => Number.isInteger(n) && (n as number) >= 0)) return false;
+
+  const t = value.tender;
+  if (!isRecord(t) || !Number.isInteger(t.health)) return false;
+  if ((t.health as number) < 0 || (t.health as number) > TENDER.maxHealth) return false;
   return true;
 }

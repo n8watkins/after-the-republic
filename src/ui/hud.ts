@@ -19,13 +19,23 @@ export class Hud {
   private readonly hint: HTMLElement;
   private readonly pause: HTMLElement;
   private readonly resumeButton: HTMLButtonElement;
+  private readonly health: HTMLElement;
+  private readonly found: HTMLElement;
   private roomTitleTimer = 0;
+  private foundTimer = 0;
+  private healthShown = '';
 
   constructor(root: HTMLElement, handlers: PauseHandlers) {
     this.root = root;
     root.innerHTML = `
-      <div class="hud-top-left"><div class="carrying" hidden></div></div>
+      <div class="hud-top-left">
+        <div class="health" role="img" aria-label="Health"></div>
+        <div class="carrying" hidden></div>
+      </div>
       <div class="room-title" aria-live="polite"></div>
+      <div class="found" hidden role="status" aria-live="polite">
+        <span class="found-name"></span><span class="found-help"></span>
+      </div>
       <div class="hint">
         <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move</span>
         <span><kbd>Space</kbd> dodge</span>
@@ -44,7 +54,7 @@ export class Hud {
           <h1 id="pause-title">Paused</h1>
           <button type="button" data-action="resume">Resume</button>
           <button type="button" data-action="new-game">New game</button>
-          <p class="pause-help">WASD move, mouse aims, left click swings, Space dodges, E interacts, Enter skips a line.</p>
+          <p class="pause-help">WASD move, mouse aims, left click swings, right click fires the spool once you carry it, Space dodges, E interacts, Enter skips a line.</p>
         </div>
       </div>`;
     const q = <T extends HTMLElement>(sel: string) => {
@@ -64,6 +74,43 @@ export class Hud {
     this.resumeButton = q<HTMLButtonElement>('[data-action="resume"]');
     this.resumeButton.addEventListener('click', handlers.onResume);
     q('[data-action="new-game"]').addEventListener('click', handlers.onNewGame);
+    this.health = q('.health');
+    this.found = q('.found');
+  }
+
+  /** Health as pips; a short shake when it drops. */
+  setHealth(current: number, max: number): void {
+    const key = `${current}/${max}`;
+    if (key === this.healthShown) return;
+    const dropped = this.healthShown !== '' && current < Number(this.healthShown.split('/')[0]);
+    this.healthShown = key;
+    this.health.setAttribute('aria-label', `Health ${current} of ${max}`);
+    this.health.replaceChildren(
+      ...Array.from({ length: max }, (_, i) => {
+        const pip = document.createElement('span');
+        pip.className = i < current ? 'pip' : 'pip empty';
+        return pip;
+      }),
+    );
+    if (dropped) {
+      this.health.classList.remove('hurt');
+      void this.health.offsetWidth;
+      this.health.classList.add('hurt');
+    }
+  }
+
+  /** An item's name, shown the first time it is in hand, with how to use it. */
+  showFound(name: string, help: string): void {
+    const nameEl = this.found.querySelector('.found-name');
+    const helpEl = this.found.querySelector('.found-help');
+    if (nameEl) nameEl.textContent = name;
+    if (helpEl) helpEl.textContent = help;
+    this.found.hidden = false;
+    this.found.classList.remove('show');
+    void this.found.offsetWidth;
+    this.found.classList.add('show');
+    window.clearTimeout(this.foundTimer);
+    this.foundTimer = window.setTimeout(() => this.found.classList.remove('show'), 4200);
   }
 
   showSubtitle(speakerName: string, color: string, text: string): void {

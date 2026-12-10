@@ -63,6 +63,10 @@ kbd {
   position: absolute;
   top: var(--hud-gap);
   left: var(--hud-gap);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.45em;
 }
 
 .carrying {
@@ -77,9 +81,87 @@ kbd {
   color: var(--sea-glass);
 }
 
+.health {
+  display: flex;
+  gap: 0.22em;
+  padding: 0.32em 0.5em;
+  background: rgb(16 27 33 / 0.82);
+  border-left: 4px solid var(--coral);
+}
+
+.health .pip {
+  width: 0.62em;
+  height: 0.62em;
+  background: var(--coral);
+  border: 2px solid var(--porcelain);
+  transform: rotate(45deg);
+  margin: 0.12em;
+}
+
+.health .pip.empty {
+  background: transparent;
+  border-color: var(--slate);
+}
+
+.health.hurt {
+  animation: health-hurt 360ms ease-out;
+}
+
+@keyframes health-hurt {
+  0% {
+    transform: translateX(0);
+    background: rgb(245 117 96 / 0.6);
+  }
+  25% {
+    transform: translateX(-4px);
+  }
+  50% {
+    transform: translateX(4px);
+  }
+  100% {
+    transform: translateX(0);
+  }
+}
+
+.found {
+  position: absolute;
+  top: 22%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2em;
+  padding: 0.5em 1.2em 0.6em;
+  background: rgb(16 27 33 / 0.9);
+  border: 2px solid var(--slate);
+  border-top: 4px solid var(--sea-glass);
+  border-radius: 4px;
+  text-align: center;
+  opacity: 0;
+  transition: opacity 500ms ease;
+}
+
+.found.show {
+  opacity: 1;
+}
+
+.found-name {
+  font-size: 1.15em;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.found-help {
+  font-size: 0.75em;
+  color: var(--sea-glass);
+}
+
 .room-title {
   position: absolute;
-  top: calc(var(--hud-gap) * 1.4);
+  /* Below the controls hint, which reaches past the middle on narrow windows. */
+  top: calc(var(--hud-gap) + 2.6em);
   left: 50%;
   transform: translateX(-50%);
   padding: 0.2em 0.9em;

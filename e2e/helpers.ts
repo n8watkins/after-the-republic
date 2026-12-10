@@ -2,12 +2,68 @@ import { expect, type Page } from '@playwright/test';
 import type { DebugHook } from '../src/game/debugHook';
 
 type Explorer = NonNullable<ReturnType<DebugHook['explorer']>>;
+export type Tender = NonNullable<ReturnType<DebugHook['tender']>>;
 
 export async function boot(page: Page, path = './?new'): Promise<void> {
   await page.goto(path);
   await page.waitForFunction(() => window.__atr?.ready === true, null, { timeout: 30_000 });
   // Let the room fade in so input reaches it.
   await page.waitForTimeout(350);
+}
+
+/**
+ * A save in the gallery at the lift, carrying the pry bar: plain data, as the
+ * game writes it. Overrides are merged into the state.
+ */
+export function gallerySave(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    roomId: 'gallery',
+    explorer: { name: 'Ines', x: 112, y: 392, facing: 'right', health: 5, maxHealth: 5 },
+    inventory: [{ uid: 'item-1', defId: 'pry-bar' }],
+    equipped: 'item-1',
+    flags: { 'taken:camp.pry-bar': true },
+    voicePlayed: {},
+    nextUid: 2,
+    tender: { health: 6 },
+    ...overrides,
+  };
+}
+
+/** Boot from a prepared save. Only the first load is seeded, so reloads read the game's own save. */
+export async function bootWithSave(page: Page, state: Record<string, unknown>): Promise<void> {
+  const raw = JSON.stringify({ version: 2, savedAt: '2026-12-10T00:00:00.000Z', state });
+  await page.addInitScript((save) => {
+    if (sessionStorage.getItem('atr-seeded')) return;
+    localStorage.setItem('after-the-republic.save', save);
+    sessionStorage.setItem('atr-seeded', '1');
+  }, raw);
+  await boot(page, './');
+}
+
+export async function tender(page: Page): Promise<Tender> {
+  const t = await page.evaluate(() => window.__atr?.tender() ?? null);
+  if (!t) throw new Error('no tender in this room');
+  return t;
+}
+
+/** Poll the tender until a condition holds. */
+export async function waitForTender(page: Page, cond: (t: Tender) => boolean, timeoutMs = 20_000): Promise<Tender> {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const t = await tender(page);
+    if (cond(t)) return t;
+    if (Date.now() > deadline) throw new Error(`tender never reached the condition; last ${JSON.stringify(t)}`);
+    await page.waitForTimeout(25);
+  }
+}
+
+/** Click a room point with a mouse button (left swings, right fires the spool). */
+export async function clickRoom(page: Page, x: number, y: number, button: 'left' | 'right' = 'left'): Promise<void> {
+  const p = await page.evaluate(([rx, ry]) => window.__atr?.roomToClient(rx, ry) ?? null, [x, y] as const);
+  if (!p) throw new Error('roomToClient unavailable');
+  await page.mouse.move(p.x, p.y);
+  await page.mouse.down({ button });
+  await page.mouse.up({ button });
 }
 
 export async function explorer(page: Page): Promise<Explorer> {
@@ -38,18 +94,36 @@ export async function walkTo(page: Page, x: number, y: number, tolerance = 3, ti
     }
   };
   const deadline = Date.now() + timeoutMs;
+  // On a slow machine a key held across one poll can carry the explorer past
+  // the target. Near it, move one rendered frame at a time; if an axis still
+  // swings back and forth, accept a little more slack on that axis.
+  const NEAR = 14;
+  const slack = { x: tolerance, y: tolerance };
+  let lastSign = { x: 0, y: 0 };
+  const frame = () => page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => r())));
   try {
     for (;;) {
       const e = await explorer(page);
       const dx = x - e.x;
       const dy = y - e.y;
-      if (Math.abs(dx) <= tolerance && Math.abs(dy) <= tolerance) return e;
+      if (Math.abs(dx) <= slack.x && Math.abs(dy) <= slack.y) return e;
       if (Date.now() > deadline) throw new Error(`walkTo(${x}, ${y}) stuck at (${e.x.toFixed(1)}, ${e.y.toFixed(1)})`);
-      await set(KEYS.right, dx > tolerance);
-      await set(KEYS.left, dx < -tolerance);
-      await set(KEYS.down, dy > tolerance);
-      await set(KEYS.up, dy < -tolerance);
-      await page.waitForTimeout(16);
+      const sign = { x: Math.abs(dx) > slack.x ? Math.sign(dx) : 0, y: Math.abs(dy) > slack.y ? Math.sign(dy) : 0 };
+      for (const axis of ['x', 'y'] as const) {
+        if (sign[axis] !== 0 && lastSign[axis] === -sign[axis]) slack[axis] = Math.min(slack[axis] + 1.5, tolerance + 6);
+      }
+      if (sign.x !== 0 || sign.y !== 0) lastSign = sign;
+      await set(KEYS.right, sign.x > 0);
+      await set(KEYS.left, sign.x < 0);
+      await set(KEYS.down, sign.y > 0);
+      await set(KEYS.up, sign.y < 0);
+      if (Math.abs(dx) < NEAR && Math.abs(dy) < NEAR) {
+        await frame();
+        for (const key of [...held]) await set(key, false);
+        await frame();
+      } else {
+        await page.waitForTimeout(16);
+      }
     }
   } finally {
     for (const key of held) await page.keyboard.up(key);

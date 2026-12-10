@@ -4,6 +4,7 @@ import { footBox } from '../../src/core/explorer';
 import { pointInRect, rectsOverlap, type Rect } from '../../src/core/geometry';
 import { getItemDef } from '../../src/core/items';
 import { ROOMS, getSpawn } from '../../src/core/rooms';
+import { TENDER } from '../../src/core/tender';
 
 const rooms = Object.values(ROOMS);
 
@@ -48,6 +49,14 @@ describe.each(rooms)('room $id', (room) => {
   it('keeps interactables reachable: their center is not inside a solid', () => {
     for (const i of room.interactables) {
       for (const c of room.colliders) expect(pointInRect({ x: i.x, y: i.y }, c), `${i.id} in ${c.id}`).toBe(false);
+    }
+  });
+
+  it('stops offering a pickup once it is taken, and draws it only while offered', () => {
+    for (const i of room.interactables) {
+      if (i.kind !== 'pickup') continue;
+      expect(i.hiddenWhenFlag, i.id).toBe(i.takenFlag);
+      for (const c of [...room.colliders, TENDER.collider]) expect(pointInRect({ x: i.x, y: i.y }, c), `${i.id} in ${c}`).toBe(false);
     }
   });
 

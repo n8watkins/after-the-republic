@@ -17,6 +17,7 @@ import {
   drawWaterShimmer,
   drawWinch,
 } from './draw/props';
+import { drawSlab, drawSpark, drawSpool, drawTenderArch, drawTenderBody, drawTenderHorn, drawTenderLeg } from './draw/tender';
 import type { PixelCanvas } from './pixels';
 
 /** Frame grid for sheets; absent for single images. */
@@ -54,6 +55,15 @@ export const ART: Readonly<Record<ArtId, ArtEntry>> = {
   rigger: { source: code(drawRiggerSheet), frames: CHARACTER_FRAME, origin: feet },
   shadow: { source: code(drawShadow), origin: center },
   'item.pry-bar': { source: code(drawPryBar), origin: feet },
+  'item.spool': { source: code(drawSpool), origin: center },
+  'tender.body': { source: code(drawTenderBody), origin: feet },
+  'tender.arch': { source: code(drawTenderArch), origin: feet },
+  /** Hip at the top, so a leg swings from it. */
+  'tender.leg': { source: code(drawTenderLeg), origin: { x: 0.5, y: 0.1 } },
+  /** Pivot at the narrow end, so the horn turns toward what it hears. */
+  'tender.horn': { source: code(drawTenderHorn), origin: { x: 0.08, y: 0.5 } },
+  'prop.slab': { source: code(drawSlab), origin: topLeft },
+  'fx.spark': { source: code(drawSpark), origin: center },
   'fx.swing': { source: code(drawSwing), origin: center },
   'fx.dust': { source: code(drawDust), origin: center },
   'fx.water-shimmer': { source: code(drawWaterShimmer), origin: topLeft },

@@ -1,5 +1,6 @@
 import { getItemDef, type ItemInstance } from './items';
 import type { Facing, PickupInteractable, RoomId, Spawn } from './rooms/types';
+import { TENDER, type TenderSaved } from './tender';
 
 export interface ExplorerState {
   name: string;
@@ -26,9 +27,21 @@ export interface WorldState {
   voicePlayed: Record<string, number>;
   /** Next number for item uids, so uids never repeat across saves. */
   nextUid: number;
+  /**
+   * The cable tender's damage, which persists. Whether it has been warned off
+   * or defeated, and whether its spool was taken, are flags (TENDER_FLAGS).
+   */
+  tender: { health: number };
 }
 
 export const FIRST_EXPLORER_NAME = 'Ines';
+
+export const TENDER_FLAGS = {
+  warned: 'tender.warned',
+  defeated: 'tender.defeated',
+  /** The dropped spool pickup's takenFlag (gallery data). */
+  spoolTaken: 'taken:gallery.spool',
+} as const;
 
 export function createInitialState(): WorldState {
   return {
@@ -39,11 +52,32 @@ export function createInitialState(): WorldState {
     flags: {},
     voicePlayed: {},
     nextUid: 1,
+    tender: { health: TENDER.maxHealth },
   };
+}
+
+export function tenderSavedFrom(state: Readonly<WorldState>): TenderSaved {
+  return {
+    health: state.tender.health,
+    warned: hasFlag(state, TENDER_FLAGS.warned),
+    defeated: hasFlag(state, TENDER_FLAGS.defeated),
+  };
+}
+
+export function recordTender(state: WorldState, saved: TenderSaved): void {
+  state.tender.health = saved.health;
+  if (saved.warned) state.flags[TENDER_FLAGS.warned] = true;
+  if (saved.defeated) state.flags[TENDER_FLAGS.defeated] = true;
 }
 
 export function hasFlag(state: Readonly<WorldState>, flag: string): boolean {
   return state.flags[flag] === true;
+}
+
+/** Whether a flag-gated prop or interactable is present in the world now. */
+export function isShown(state: Readonly<WorldState>, thing: { hiddenWhenFlag?: string; shownWhenFlag?: string }): boolean {
+  if (thing.shownWhenFlag && !hasFlag(state, thing.shownWhenFlag)) return false;
+  return !(thing.hiddenWhenFlag && hasFlag(state, thing.hiddenWhenFlag));
 }
 
 export function hasItem(state: Readonly<WorldState>, defId: string): boolean {
