@@ -108,7 +108,10 @@ export class RoomScene extends Phaser.Scene {
       this.cleanups = [];
       this.scale.off(Phaser.Scale.Events.RESIZE, this.onResize, this);
     });
-    if (this.session.paused) this.scene.pause();
+    // A restart while paused (new game from the menu) stays paused until resumed.
+    this.events.once(Phaser.Scenes.Events.CREATE, () => {
+      if (this.session.paused) this.sys.pause();
+    });
   }
 
   override update(_time: number, delta: number): void {
@@ -217,12 +220,17 @@ export class RoomScene extends Phaser.Scene {
     cam.setBounds(Math.floor(bx), Math.floor(by), Math.max(width, this.room.width), Math.max(height, this.room.height));
   }
 
+  /**
+   * Pause and resume synchronously through Systems. ScenePlugin.pause/resume
+   * are queued to the next game step, which left the scene paused when the
+   * two toggles landed close together.
+   */
   private onPause(paused: boolean): void {
     if (paused) {
-      this.scene.pause();
+      this.sys.pause();
     } else {
       this.input.keyboard?.resetKeys();
-      this.scene.resume();
+      this.sys.resume();
     }
   }
 

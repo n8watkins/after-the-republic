@@ -28,6 +28,8 @@ export interface DebugHook {
   prompt(): string | null;
   paused(): boolean;
   transitioning(): boolean;
+  /** Whether the room scene is updating (false while paused). */
+  sceneRunning(): boolean;
   viewport(): { width: number; height: number; cssZoom: number; deviceZoom: number } | null;
   /** Window (client) coordinates of a room point, for aiming the mouse. */
   roomToClient(x: number, y: number): { x: number; y: number } | null;
@@ -68,6 +70,7 @@ export function installDebugHook(session: GameSession, game: Phaser.Game): Debug
     prompt: () => session.prompt,
     paused: () => session.paused,
     transitioning: () => session.transitioning,
+    sceneRunning: () => game.scene.isActive('room'),
     viewport: () => (session.viewport ? { ...session.viewport } : null),
     roomToClient: (x, y) => {
       const scene = game.scene.getScene('room');

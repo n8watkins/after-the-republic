@@ -116,7 +116,10 @@ test('Esc pauses and resumes; paused input does not move the explorer', async ({
   await page.waitForTimeout(300);
   await page.keyboard.up('d');
   expect((await explorer(page)).x).toBe(before.x);
+  expect(await page.evaluate(() => window.__atr?.sceneRunning())).toBe(false);
   await page.keyboard.press('Escape');
   await expect(page.locator('.pause')).toBeHidden();
+  expect(await page.evaluate(() => window.__atr?.paused())).toBe(false);
+  expect(await page.evaluate(() => window.__atr?.sceneRunning())).toBe(true);
   await walkTo(page, before.x + 30, before.y);
 });
