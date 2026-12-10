@@ -194,8 +194,9 @@ test('lost to the boom with the spool and keepsake: the water brings the body ba
   await downToGallery(page);
   await walkTo(page, WATCH.x, WATCH.y);
   await walkTo(page, WATCH.x, 150);
-  await walkTo(page, body.x - 30, body.y + 4);
-  await walkTo(page, body.x - 14, body.y + 4);
+  // From the south: the near bank's anchor post stands just west of where it came ashore.
+  await walkTo(page, body.x - 30, body.y + 22);
+  await walkTo(page, body.x, body.y + 16);
   await pressInteract(page, "Search Ines's body");
   await expect.poll(async () => (await state(page)).inventory.map((i) => i.defId).sort()).toEqual(['pry-bar', 'spool', 'tooth']);
   await reload(page);
