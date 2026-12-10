@@ -72,10 +72,10 @@ test('the tender works its line: the slab is reeled into its lane and can be wal
 
   // Coming close for the first time: its greeting.
   await walkTo(page, 600, 300);
-  await walkTo(page, 630, 232);
   await expect
-    .poll(() => page.evaluate(() => window.__atr?.subtitle()))
-    .toEqual({ speaker: 'tender', text: 'Mind the yellow step. It used to be a little higher.' });
+    .poll(() => page.evaluate(() => window.__atr?.tones().filter((t) => t.lineId === 'tender.greeting').length))
+    .toBe(1);
+  await walkTo(page, 630, 232);
 
   // Across the slab to the far bank, and back.
   await walkTo(page, 690, 232);

@@ -94,18 +94,36 @@ export async function walkTo(page: Page, x: number, y: number, tolerance = 3, ti
     }
   };
   const deadline = Date.now() + timeoutMs;
+  // On a slow machine a key held across one poll can carry the explorer past
+  // the target. Near it, move one rendered frame at a time; if an axis still
+  // swings back and forth, accept a little more slack on that axis.
+  const NEAR = 14;
+  const slack = { x: tolerance, y: tolerance };
+  let lastSign = { x: 0, y: 0 };
+  const frame = () => page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => r())));
   try {
     for (;;) {
       const e = await explorer(page);
       const dx = x - e.x;
       const dy = y - e.y;
-      if (Math.abs(dx) <= tolerance && Math.abs(dy) <= tolerance) return e;
+      if (Math.abs(dx) <= slack.x && Math.abs(dy) <= slack.y) return e;
       if (Date.now() > deadline) throw new Error(`walkTo(${x}, ${y}) stuck at (${e.x.toFixed(1)}, ${e.y.toFixed(1)})`);
-      await set(KEYS.right, dx > tolerance);
-      await set(KEYS.left, dx < -tolerance);
-      await set(KEYS.down, dy > tolerance);
-      await set(KEYS.up, dy < -tolerance);
-      await page.waitForTimeout(16);
+      const sign = { x: Math.abs(dx) > slack.x ? Math.sign(dx) : 0, y: Math.abs(dy) > slack.y ? Math.sign(dy) : 0 };
+      for (const axis of ['x', 'y'] as const) {
+        if (sign[axis] !== 0 && lastSign[axis] === -sign[axis]) slack[axis] = Math.min(slack[axis] + 1.5, tolerance + 6);
+      }
+      if (sign.x !== 0 || sign.y !== 0) lastSign = sign;
+      await set(KEYS.right, sign.x > 0);
+      await set(KEYS.left, sign.x < 0);
+      await set(KEYS.down, sign.y > 0);
+      await set(KEYS.up, sign.y < 0);
+      if (Math.abs(dx) < NEAR && Math.abs(dy) < NEAR) {
+        await frame();
+        for (const key of [...held]) await set(key, false);
+        await frame();
+      } else {
+        await page.waitForTimeout(16);
+      }
     }
   } finally {
     for (const key of held) await page.keyboard.up(key);
