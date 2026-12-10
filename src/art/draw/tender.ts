@@ -11,41 +11,45 @@ import { PixelCanvas } from '../pixels';
 
 /** Body: iron underframe under chalky ceramic shell plates, rear low, front high. */
 export function drawTenderBody(): PixelCanvas {
-  const W = 60;
-  const c = new PixelCanvas(W, 26);
-  // Underframe.
-  c.rect(4, 15, 52, 8, S.iron);
-  c.hline(4, 55, 15, S.ironLift);
-  c.hline(4, 55, 22, S.inkLift);
-  for (let x = 8; x < 54; x += 8) c.vline(x, 16, 21, S.ironLift);
-  c.rect(2, 21, 56, 3, S.inkLift);
+  const W = 64;
+  const c = new PixelCanvas(W, 30);
+  // Underframe: deep blue-green iron with ribs.
+  c.rect(4, 19, 56, 8, S.iron);
+  c.hline(4, 59, 19, S.ironLift);
+  for (let x = 8; x < 58; x += 7) c.vline(x, 20, 25, S.ironLift);
+  c.rect(3, 26, 58, 3, S.inkLift);
 
-  // Shell: one column at a time, the top line rising toward the front.
-  const top = (x: number) => Math.round(10 - (6 * x) / (W - 1));
-  for (let x = 1; x < W - 1; x += 1) {
+  // Shell: column by column, the top line rising from the low rear to the front.
+  const top = (x: number) => Math.round(13 - (8 * x) / (W - 1));
+  for (let x = 1; x < 52; x += 1) {
     const y0 = top(x);
-    c.vline(x, y0, 15, P.porcelain);
+    c.vline(x, y0, 19, P.porcelain);
     c.px(x, y0, S.porcelainBright);
-    c.vline(x, 13, 15, S.porcelainShade);
+    c.vline(x, 16, 19, S.porcelainShade);
   }
   // Plate seams, and one freshly fired plate.
-  for (const x of [12, 24, 36, 47]) c.vline(x, top(x) + 1, 15, S.slateDeep);
-  for (let x = 25; x < 36; x += 1) c.vline(x, top(x) + 1, 12, S.porcelainBright);
+  for (const x of [13, 26, 39]) c.vline(x, top(x) + 1, 19, S.slateDeep);
+  for (let x = 27; x < 39; x += 1) c.vline(x, top(x) + 1, 15, S.porcelainBright);
   // Hairline fractures in the old plates.
-  c.line(5, 10, 8, 13, S.slateDeep);
-  c.line(8, 13, 10, 12, S.slateDeep);
-  c.line(40, 6, 42, 9, S.slateDeep);
-  c.line(42, 9, 41, 12, S.slateDeep);
-  c.line(17, 9, 20, 10, S.porcelainShade);
+  c.line(4, 13, 7, 16, S.slateDeep);
+  c.line(7, 16, 10, 15, S.slateDeep);
+  c.line(43, 8, 45, 11, S.slateDeep);
+  c.line(45, 11, 44, 15, S.slateDeep);
+  c.line(17, 11, 21, 12, S.porcelainShade);
 
-  // Spool socket on the flank: a dark recess the spool sits in.
-  c.ellipse(42, 17, 6, 5, S.abyss);
+  // Front cowl, set a little apart: the asymmetry, and the amber aperture.
+  c.rect(52, 3, 10, 17, S.porcelainShade);
+  c.rect(52, 3, 10, 2, S.porcelainBright);
+  c.vline(52, 3, 19, S.slateDeep);
+  c.rect(55, 7, 6, 6, S.inkDeep);
+  c.rect(57, 9, 3, 2, P.ochre);
+  c.px(57, 9, S.ochreLight);
+
+  // Spool socket on the flank: an iron-rimmed recess the spool sits in.
+  c.ellipse(44, 21, 6, 5, S.ironLift);
+  c.ellipse(44, 21, 4.5, 3.8, S.abyss);
   // Lamp socket (the lamp itself is drawn in code so it can change color).
-  c.rect(19, 6, 4, 3, S.inkDeep);
-  // Recessed amber aperture at the front.
-  c.rect(53, 6, 5, 6, S.inkDeep);
-  c.rect(55, 8, 2, 2, P.ochre);
-  c.px(55, 8, S.ochreLight);
+  c.rect(19, 8, 5, 4, S.inkDeep);
 
   c.outline(P.ink);
   return c;
@@ -79,15 +83,22 @@ export function drawTenderArch(): PixelCanvas {
 
 /** One leg, hip at the top: iron thigh, ceramic knee, thin shin, pale foot. */
 export function drawTenderLeg(): PixelCanvas {
-  const c = new PixelCanvas(8, 20);
-  c.rect(3, 3, 3, 8, S.iron);
-  c.vline(3, 3, 10, S.ironLift);
-  c.ellipse(4, 2.5, 2.6, 2.6, S.porcelainShade);
+  const c = new PixelCanvas(9, 22);
+  // Thigh.
+  c.rect(3, 4, 4, 8, S.iron);
+  c.vline(3, 4, 11, S.ironLift);
+  // Hip joint.
+  c.ellipse(4.5, 3, 3, 3, S.porcelainShade);
   c.px(3, 1, P.porcelain);
-  c.ellipse(4.5, 11.5, 2.2, 2, P.porcelain);
-  c.rect(4, 13, 2, 5, S.slateLift);
-  c.rect(2, 17, 5, 2, P.porcelain);
-  c.hline(2, 6, 18, S.porcelainShade);
+  c.px(4, 1, P.porcelain);
+  // Knee cap.
+  c.ellipse(4.5, 12.5, 2.6, 2.3, P.porcelain);
+  c.px(3, 11, S.porcelainBright);
+  // Shin and a pale foot.
+  c.rect(3, 14, 3, 5, S.slateLift);
+  c.vline(3, 14, 18, S.porcelainShade);
+  c.rect(2, 19, 6, 2, P.porcelain);
+  c.hline(2, 7, 20, S.porcelainShade);
   c.outline(P.ink);
   return c;
 }

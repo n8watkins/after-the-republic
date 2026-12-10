@@ -39,8 +39,8 @@ export const FIRST_EXPLORER_NAME = 'Ines';
 export const TENDER_FLAGS = {
   warned: 'tender.warned',
   defeated: 'tender.defeated',
-  /** Also the dropped spool pickup's takenFlag (gallery data). */
-  spoolTaken: 'tender.spool-taken',
+  /** The dropped spool pickup's takenFlag (gallery data). */
+  spoolTaken: 'taken:gallery.spool',
 } as const;
 
 export function createInitialState(): WorldState {

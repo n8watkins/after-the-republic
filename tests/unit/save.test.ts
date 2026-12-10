@@ -11,7 +11,8 @@ import {
   serialize,
   type SaveStorage,
 } from '../../src/core/save';
-import { createInitialState, takePickup } from '../../src/core/state';
+import { createInitialState, isShown, recordTender, takePickup, tenderSavedFrom } from '../../src/core/state';
+import { TENDER } from '../../src/core/tender';
 
 class MemoryStorage implements SaveStorage {
   readonly data = new Map<string, string>();
@@ -124,6 +125,10 @@ describe('save and load', () => {
       (s) => (s.flags = { a: 'yes' }),
       (s) => (s.voicePlayed = { a: -1 }),
       (s) => (s.nextUid = 0),
+      (s) => delete s.tender,
+      (s) => (s.tender = { health: -1 }),
+      (s) => (s.tender = { health: 99 }),
+      (s) => (s.tender = { health: 2.5 }),
     ];
     for (const breakIt of cases) {
       const state = createInitialState() as unknown as Record<string, unknown>;
@@ -138,5 +143,44 @@ describe('save and load', () => {
     saveGame(storage, createInitialState());
     clearSave(storage);
     expect(storage.getItem(SAVE_KEY)).toBeNull();
+  });
+});
+
+describe('save version 2: the cable tender', () => {
+  it('migrates a step 1 (v1) save: the tender has not been met, at full health', () => {
+    const v1 = playedState() as unknown as Record<string, unknown>;
+    delete v1.tender;
+    const result = deserialize(JSON.stringify({ version: 1, savedAt: '', state: v1 }));
+    if (!result.ok) throw new Error(result.reason);
+    expect(result.migratedFrom).toBe(1);
+    expect(result.state.tender).toEqual({ health: TENDER.maxHealth });
+    expect(result.state.inventory.map((i) => i.defId)).toEqual(['pry-bar']);
+    expect(tenderSavedFrom(result.state)).toEqual({ health: TENDER.maxHealth, warned: false, defeated: false });
+  });
+
+  it('keeps the tender defeated, the slab sunk and one spool across a reload', () => {
+    const storage = new MemoryStorage();
+    const state = playedState();
+    recordTender(state, { health: 0, warned: true, defeated: true });
+    const pickup = getRoom('gallery').interactables.find((i) => i.id === 'gallery.spool');
+    if (pickup?.kind !== 'pickup') throw new Error('gallery.spool missing');
+    expect(isShown(state, pickup)).toBe(true);
+    expect(takePickup(state, pickup)?.defId).toBe('spool');
+    expect(isShown(state, pickup)).toBe(false);
+    saveGame(storage, state);
+
+    const loaded = loadGame(storage);
+    if (!loaded.ok) throw new Error(loaded.reason);
+    expect(tenderSavedFrom(loaded.state)).toEqual({ health: 0, warned: true, defeated: true });
+    expect(takePickup(loaded.state, pickup)).toBeNull();
+    expect(loaded.state.inventory.filter((i) => i.defId === 'spool')).toHaveLength(1);
+    expect(isShown(loaded.state, pickup)).toBe(false);
+  });
+
+  it('records damage and the warning without un-setting them', () => {
+    const state = createInitialState();
+    recordTender(state, { health: 4, warned: true, defeated: false });
+    recordTender(state, { health: 3, warned: false, defeated: false });
+    expect(tenderSavedFrom(state)).toEqual({ health: 3, warned: true, defeated: false });
   });
 });

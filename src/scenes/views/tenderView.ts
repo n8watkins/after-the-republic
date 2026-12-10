@@ -18,13 +18,15 @@ const LANE_DEPTH = -6900;
  * x is the hip's offset from the feet center, y the hip height above the feet.
  */
 const LEGS = [
-  { x: -21, y: 19, back: true, splay: -0.22 },
-  { x: -1, y: 20, back: true, splay: 0.04 },
-  { x: 19, y: 19, back: true, splay: 0.26 },
-  { x: -25, y: 15, back: false, splay: -0.3 },
-  { x: -5, y: 16, back: false, splay: -0.04 },
-  { x: 15, y: 15, back: false, splay: 0.3 },
+  { x: -18, y: 22, back: true, splay: -0.14 },
+  { x: 2, y: 22, back: true, splay: 0.02 },
+  { x: 22, y: 22, back: true, splay: 0.16 },
+  { x: -25, y: 19, back: false, splay: -0.2 },
+  { x: -4, y: 19, back: false, splay: -0.02 },
+  { x: 17, y: 19, back: false, splay: 0.2 },
 ] as const;
+/** Back legs sit in shadow, so the two rows read apart. */
+const BACK_LEG_TINT = 0xa7b3b0;
 
 /**
  * The tender drawn from its parts and moved in code: legs step and splay,
@@ -105,7 +107,7 @@ export class TenderView {
     this.shadow.setPosition(hx, hy - 2);
     this.body.setPosition(bodyX, bodyY).setFlipX(f < 0).setDepth(hy).setRotation(wreck ? 0.07 * f : 0);
     this.arch
-      .setPosition(bodyX - 2 * f + (wreck ? 4 * f : 0), bodyY - 17 + (wreck ? 3 : 0))
+      .setPosition(bodyX - 6 * f + (wreck ? 4 * f : 0), bodyY - 20 + (wreck ? 3 : 0))
       .setFlipX(f < 0)
       .setDepth(hy - 0.5)
       .setRotation(wreck ? -0.14 * f : 0);
@@ -121,15 +123,16 @@ export class TenderView {
       const lift = lifting ? Math.round(Math.sin((stepCycle / 0.18) * Math.PI) * 2) : 0;
       const splay = wreck ? leg.splay * 5 + 0.4 * Math.sign(leg.x || 1) : leg.splay * (1 + brace * 1.4);
       img
-        .setPosition(bodyX + leg.x * f, hy - leg.y + sink - lift - (leg.back ? 3 : 0))
+        .setPosition(bodyX + leg.x * f, hy - leg.y + sink - lift)
         .setRotation(-splay * f)
         .setFlipX(f < 0)
         .setDepth(leg.back ? hy - 1 : hy + 1);
       if (wreck) img.setTint(WRECK_TINT);
+      else if (leg.back && !img.isTinted) img.setTint(BACK_LEG_TINT);
     });
 
     // The horn turns toward what it is listening to.
-    const hornPos = { x: bodyX + 23 * f, y: bodyY - 22 };
+    const hornPos = { x: bodyX + 27 * f, y: bodyY - 26 };
     let angle = Math.atan2(t.look.y - 16 - hornPos.y, t.look.x - hornPos.x);
     if (wreck) angle = f > 0 ? 1.3 : Math.PI - 1.3;
     this.horn
@@ -168,12 +171,12 @@ export class TenderView {
       color = CORAL;
       on = Math.floor(t.warnMs / 160) % 2 === 0;
     }
-    const lx = t.facing > 0 ? bodyX - 30 + 19 : bodyX + 30 - 23;
-    const ly = bodyY - 26 + 6;
+    const lx = t.facing > 0 ? bodyX - 32 + 19 : bodyX + 8;
+    const ly = bodyY - 30 + 8;
     this.lamp.setDepth(t.setup.home.y + 0.6);
     if (!on) return;
-    this.lamp.fillStyle(color, 1).fillRect(lx, ly, 4, 3);
-    this.lamp.fillStyle(color, 0.25).fillRect(lx - 2, ly - 2, 8, 7);
+    this.lamp.fillStyle(color, 0.3).fillRect(lx - 2, ly - 2, 9, 8);
+    this.lamp.fillStyle(color, 1).fillRect(lx, ly, 5, 4);
   }
 
   private drawSlab(t: TenderSim, secs: number): void {

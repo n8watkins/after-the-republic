@@ -36,7 +36,8 @@ export function drawRoomBackdrop(room: RoomDef): PixelCanvas {
   for (const a of byKind('path')) path(c, a, rnd);
   for (const a of byKind('water')) water(c, a, rnd);
   for (const a of byKind('river')) river(c, a, rnd);
-  // 'slab-lane' is left unpainted: the tender's slab is drawn by its own step.
+  // The slab itself is drawn in code; the backdrop shows where it belongs.
+  for (const a of byKind('slab-lane')) slabLandings(c, a);
   if (room.mood === 'deep') darkenAwayFromLight(c, room);
   for (const a of byKind('wall')) wall(c, a, room, rnd);
   for (const a of byKind('cliff')) cliff(c, a, room, rnd);
@@ -74,33 +75,57 @@ function tenderBay(c: PixelCanvas, a: Area, rnd: () => number): void {
   }
   // A dark docking recess behind and under the tender, so its pale shell
   // plates never merge with the floor (ART_DIRECTION.md, Ceramic Depths).
-  const rx = a.x + 18;
-  const ry = a.y + 10;
+  const rx = a.x + 20;
+  const ry = a.y + 20;
   const rw = a.w - 30;
-  const rh = a.h - 26;
-  c.rect(rx + 2, ry, rw - 4, rh, S.abyss);
-  c.rect(rx, ry + 2, rw, rh - 4, S.abyss);
+  const rh = a.h - 46;
+  const r = 7;
+  const span = (y: number): [number, number] => {
+    // Rounded corners.
+    const dy = y < ry + r ? ry + r - y : y > ry + rh - r ? y - (ry + rh - r) : 0;
+    const inset = dy > 0 ? r - Math.round(Math.sqrt(r * r - dy * dy)) : 0;
+    return [rx + inset, rx + rw - 1 - inset];
+  };
+  c.rows(ry - 2, ry + rh + 1, (y) => {
+    const [l, rr] = span(Math.min(ry + rh, Math.max(ry, y)));
+    return [l - 2, rr + 2];
+  }, S.inkDeep, 0.7);
+  c.rows(ry, ry + rh, span, S.abyss);
   // The far inner wall, lit faintly, with iron ribs.
-  c.rect(rx + 2, ry, rw - 4, 9, S.iron);
-  c.hline(rx + 2, rx + rw - 3, ry, S.ironLift);
-  for (let x = rx + 8; x < rx + rw - 4; x += 12) c.vline(x, ry + 1, ry + 8, S.inkLift);
-  c.rect(rx + 2, ry + 9, rw - 4, 2, S.inkDeep);
+  c.rows(ry, ry + 8, span, S.iron);
+  c.rows(ry, ry, span, S.ironLift);
+  for (let x = rx + 10; x < rx + rw - 6; x += 12) c.vline(x, ry + 2, ry + 7, S.inkLift);
+  c.rows(ry + 9, ry + 10, span, S.inkDeep);
   // Near lip catches the light.
-  c.hline(rx + 2, rx + rw - 3, ry + rh, S.porcelainShade);
-  c.hline(rx + 2, rx + rw - 3, ry + rh + 1, S.slateDeep);
+  const [l0, r0] = span(ry + rh);
+  c.hline(l0, r0, ry + rh, S.porcelainShade);
+  c.hline(l0, r0, ry + rh + 1, S.slateDeep);
   // Polished contact points where its feet always stand.
-  for (const [fx, fy] of [
-    [0.22, 0.62],
-    [0.42, 0.72],
-    [0.62, 0.72],
-    [0.8, 0.62],
-  ] as const) {
-    c.ellipse(rx + rw * fx, ry + rh * fy, 5, 2, S.inkLift, 0.9);
-  }
+  for (const fx of [0.22, 0.42, 0.6, 0.8]) c.ellipse(rx + rw * fx, ry + rh - 8, 5, 2, S.inkLift, 0.9);
   // Cable groove from the recess out to the water.
   const gy = ry + Math.round(rh * 0.55);
   c.hline(rx + rw, a.x + a.w + 16, gy, S.inkDeep);
   c.hline(rx + rw, a.x + a.w + 16, gy + 1, S.slateLift, 0.5);
+}
+
+/**
+ * Worn landing plates on both curbs where the slab's ends rest, each with a
+ * yellow step, so an empty lane reads as a crossing that is missing.
+ */
+function slabLandings(c: PixelCanvas, a: Area): void {
+  for (const [x, w] of [
+    [a.x - 14, 14],
+    [a.x + a.w, 14],
+  ] as const) {
+    c.rect(x, a.y, w, a.h, S.porcelainShade);
+    c.hline(x, x + w - 1, a.y, P.porcelain);
+    c.hline(x, x + w - 1, a.y + a.h - 1, S.slateDeep);
+    c.vline(x + Math.floor(w / 2), a.y + 1, a.y + a.h - 2, S.slateLift);
+    // Yellow step at the water's edge.
+    const edge = x < a.x ? x + w - 3 : x;
+    for (let y = a.y + 1; y < a.y + a.h - 1; y += 1) c.hline(edge, edge + 2, y, Math.floor((y - a.y) / 5) % 2 === 0 ? P.ochre : S.ochreDeep);
+    c.line(x + 3, a.y + 8, x + 6, a.y + 12, S.slateLift);
+  }
 }
 
 /**

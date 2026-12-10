@@ -31,6 +31,8 @@ const DEPTH = {
 } as const;
 
 const FADE_MS = 280;
+/** How long a right click waits for the spool to be back in hand. */
+const SPOOL_BUFFER_MS = 260;
 
 type Keys = Record<'W' | 'A' | 'S' | 'D' | 'UP' | 'DOWN' | 'LEFT' | 'RIGHT' | 'SPACE' | 'E', Phaser.Input.Keyboard.Key>;
 
@@ -59,11 +61,12 @@ export class RoomScene extends Phaser.Scene {
   private attackQueued = false;
   private dodgeQueued = false;
   private interactQueued = false;
-  private spoolQueued = false;
+  private spoolQueuedMs = 0;
   private feel!: Feel;
   private encounter: TenderEncounter | null = null;
   private playerSpool!: PlayerSpool;
   private lastDodgeCount = 0;
+  private cameraLead = 0;
   private elapsed = 0;
   private cleanups: (() => void)[] = [];
 
@@ -83,7 +86,8 @@ export class RoomScene extends Phaser.Scene {
     this.attackQueued = false;
     this.dodgeQueued = false;
     this.interactQueued = false;
-    this.spoolQueued = false;
+    this.spoolQueuedMs = 0;
+    this.cameraLead = 0;
     this.elapsed = 0;
     this.session.transitioning = false;
 
@@ -170,12 +174,14 @@ export class RoomScene extends Phaser.Scene {
       );
       const carrying = hasItem(state, 'spool');
       const blockers = this.encounter?.blockers() ?? [];
-      if (this.spoolQueued && carrying && !reeling && !this.sim.dodge && !this.sim.knockback) {
-        this.playerSpool.fire(this.sim, aim, blockers);
+      // A right click is buffered briefly, so one pressed while the spool is
+      // still winding back fires as soon as it is in hand.
+      if (this.spoolQueuedMs > 0 && carrying && !reeling && !this.sim.dodge && !this.sim.knockback) {
+        if (this.playerSpool.fire(this.sim, aim, blockers)) this.spoolQueuedMs = 0;
       }
+      this.spoolQueuedMs = Math.max(0, this.spoolQueuedMs - dt);
       this.attackQueued = false;
       this.dodgeQueued = false;
-      this.spoolQueued = false;
       this.playerSpool.update(dt, this.sim, solids);
       this.playerSpool.aimAt(this.sim, aim, blockers, carrying);
       this.encounter?.update(dt, this.sim, this.playerSpool.locks);
@@ -188,6 +194,11 @@ export class RoomScene extends Phaser.Scene {
 
     this.syncExplorerSprites();
     this.animateWorld(dt);
+    // Ease the camera toward the tender's work when it is worth watching.
+    const cam = this.cameras.main;
+    const lead = this.encounter?.cameraLead(this.sim, cam.width) ?? 0;
+    this.cameraLead += (lead - this.cameraLead) * Math.min(1, dt * 0.004);
+    cam.setFollowOffset(-Math.round(this.cameraLead), BODY_CENTER_Y);
   }
 
   private solids(): Rect[] {
@@ -274,7 +285,7 @@ export class RoomScene extends Phaser.Scene {
     this.input.mouse?.disableContextMenu();
     this.input.on(Phaser.Input.Events.POINTER_DOWN, (p: Phaser.Input.Pointer) => {
       if (p.leftButtonDown()) this.attackQueued = true;
-      if (p.rightButtonDown()) this.spoolQueued = true;
+      if (p.rightButtonDown()) this.spoolQueuedMs = SPOOL_BUFFER_MS;
     });
   }
 

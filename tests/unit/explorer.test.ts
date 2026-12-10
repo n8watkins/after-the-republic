@@ -3,6 +3,7 @@ import {
   MOVE,
   createExplorerSim,
   footBox,
+  hurtExplorer,
   isInvulnerable,
   stepExplorer,
   type ExplorerInput,
@@ -95,5 +96,45 @@ describe('explorer movement', () => {
     run(sim, {}, MOVE.attackMs);
     expect(sim.attack).toBeNull();
     expect(sim.attacks).toBe(1);
+  });
+});
+
+describe('getting hit', () => {
+  it('knocks the explorer back along the blow, then grants a moment of invulnerability', () => {
+    const sim = createExplorerSim(100, 100, 'right');
+    expect(hurtExplorer(sim, { x: -3, y: 0 })).toBe(true);
+    expect(sim.hurts).toBe(1);
+    // Input is ignored while knocked back.
+    run(sim, { moveX: 1 }, MOVE.knockbackMs + 20);
+    expect(sim.x).toBeLessThan(100 - 20);
+    expect(sim.knockback).toBeNull();
+    expect(isInvulnerable(sim)).toBe(true);
+    // A second blow inside the window does nothing.
+    expect(hurtExplorer(sim, { x: 1, y: 0 })).toBe(false);
+    run(sim, {}, MOVE.hurtInvulnerableMs);
+    expect(hurtExplorer(sim, { x: 1, y: 0 })).toBe(true);
+  });
+
+  it('cannot be hit mid-dodge', () => {
+    const sim = createExplorerSim(100, 100, 'right');
+    stepExplorer(sim, { ...idle, dodge: true }, 16, []);
+    expect(hurtExplorer(sim, { x: 1, y: 0 })).toBe(false);
+    expect(sim.hurts).toBe(0);
+  });
+
+  it('is not knocked into the water', () => {
+    const solids = getRoom('gallery').colliders;
+    const sim = createExplorerSim(630, 300, 'left');
+    hurtExplorer(sim, { x: 1, y: 0 });
+    run(sim, {}, 400, solids);
+    expect(sim.x).toBeLessThanOrEqual(640 - 6);
+  });
+
+  it('stands still while locked (being reeled)', () => {
+    const sim = createExplorerSim(100, 100, 'right');
+    run(sim, { moveX: 1, dodge: true, attack: true, locked: true }, 200);
+    expect(sim.x).toBe(100);
+    expect(sim.dodges).toBe(0);
+    expect(sim.attacks).toBe(0);
   });
 });

@@ -24,6 +24,8 @@ import { TenderView } from './views/tenderView';
 
 /** Time between ratchet clicks while the reel turns. */
 const REEL_CLICK_MS = 70;
+/** Largest camera lead toward the routine, room px. */
+const CAMERA_LEAD_MAX = 230;
 
 /**
  * Wires the tender's rules (src/core/tender.ts) to the room: input from the
@@ -60,6 +62,21 @@ export class TenderEncounter {
   /** What stops the explorer's own spool (the tender's body or wreck included). */
   blockers(): Rect[] {
     return this.explorerBlockers;
+  }
+
+  /**
+   * How far right of the explorer the camera should look while the tender
+   * works its line, so the far anchor and the slab are in view (the
+   * discovery beat). 0 the rest of the time.
+   */
+  cameraLead(ex: Vec, viewWidth: number): number {
+    const t = this.sim;
+    const busy =
+      t.mode === 'working' &&
+      (t.phase === 'aim' || t.phase === 'cast' || t.phase === 'release' || (t.phase === 'hold' && t.phaseMs < 1500));
+    if (!busy || distance(ex, t.setup.home) > TENDER.watchRange + 40) return 0;
+    const wantCenter = t.setup.anchor.x + 48 - viewWidth / 2;
+    return Math.max(0, Math.min(CAMERA_LEAD_MAX, wantCenter - ex.x));
   }
 
   /** The explorer went down: the tender settles back to holding the road. */

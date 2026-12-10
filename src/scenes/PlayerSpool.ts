@@ -37,11 +37,13 @@ export class PlayerSpool {
     return grappleLocks(this.grapple);
   }
 
-  fire(sim: ExplorerSim, aim: Vec, blockers: readonly Rect[]): void {
+  /** Fire toward the aim point if the spool is in hand. Returns whether it left. */
+  fire(sim: ExplorerSim, aim: Vec, blockers: readonly Rect[]): boolean {
     const events = fireGrapple(this.grapple, sim, aim, this.anchors, blockers);
-    if (events.length === 0) return;
+    if (events.length === 0) return false;
     sim.facing = facingFromVector({ x: aim.x - sim.x, y: aim.y - (sim.y - BODY_CENTER_Y) }, sim.facing);
     this.session.sfx.play('launch');
+    return true;
   }
 
   update(dtMs: number, sim: ExplorerSim, solids: readonly Rect[]): void {

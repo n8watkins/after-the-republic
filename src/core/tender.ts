@@ -31,7 +31,7 @@ export const TENDER = {
   /** Floor footprint the explorer cannot walk through (alive or wrecked). */
   collider: { x: 526, y: 240, w: 60, h: 14 },
   /** Where a swing can land, in body-center space (feet minus 16 px). */
-  hurtbox: { x: 522, y: 200, w: 68, h: 44 },
+  hurtbox: { x: 518, y: 198, w: 76, h: 52 },
   /**
    * Spool mount on the visible flank, floor offset from the feet when facing
    * east. Drawn at carry height, it sits in the body's socket.
@@ -39,7 +39,7 @@ export const TENDER = {
   mount: { x: 12, y: -5 },
   maxHealth: 6,
   /** The routine starts once the explorer is this close, so the first cast is seen. */
-  watchRange: 340,
+  watchRange: 280,
   greetRange: 120,
   /** The horn follows the explorer inside this range. */
   lookRange: 240,
@@ -313,7 +313,8 @@ export function stepTender(t: TenderSim, input: TenderInput, dtMs: number): Tend
     }
   }
 
-  if (t.mode === 'working' && !t.greeted && near < TENDER.greetRange) {
+  // A courtesy for a visitor, not for someone who has already struck it.
+  if (t.mode === 'working' && !t.greeted && !t.warned && near < TENDER.greetRange) {
     t.greeted = true;
     events.push({ type: 'greet' });
   }

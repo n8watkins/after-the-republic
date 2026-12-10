@@ -12,8 +12,8 @@ import { distance, distanceToSegment, normalize, rayRect, type Rect, type Vec } 
 export const SPOOL = {
   /** Flight speed, px/s. */
   speed: 430,
-  /** Longest throw, px. */
-  range: 240,
+  /** Longest throw, px. Reaches a far anchor from anywhere along the water's edge. */
+  range: 260,
   /** Peak of the travel arc for a full-range throw, px; shorter throws arc less. */
   arcHeight: 14,
   /** Height above the floor where the spool is carried and latches, px. */
