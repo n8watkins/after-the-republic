@@ -139,7 +139,12 @@ async function fight(page: Page): Promise<void> {
 test('salvage: from a fresh save, the fight, the far bank and the overlook, home with the keepsake', async ({ page }) => {
   test.setTimeout(420_000);
   await boot(page);
-  await walkTo(page, 420, 290);
+  // The pry bar from the crate first: it is what the fight is fought with.
+  await walkTo(page, 200, 362);
+  await walkTo(page, 256, 362);
+  await pressInteract(page, 'Take the pry bar');
+  await page.waitForTimeout(900);
+  await walkTo(page, 420, 300);
   await downToGallery(page);
   await provoke(page);
   await fight(page);
