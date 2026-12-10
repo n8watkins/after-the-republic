@@ -6,11 +6,11 @@ A high-density pixel-art action RPG set after an AI-driven catastrophe. Explore 
 
 **Design promise:** Discover something extraordinary, risk your life to retrieve it, and leave the next explorer a better world.
 
-- [Product requirements and game design](PRD.md)
+- [Proof-of-concept plan and game design](PRD.md)
 - [Jam compliance](JAM_RULES.md)
 - [Development guidance](AGENTS.md)
 
-Status: pre-production. No game implementation yet. First goal: a five-minute playable vertical slice, then expand only where playtesting supports it.
+Status: pre-production. No game implementation yet. First goal: a one-week proof-of-concept demo of a single expedition (see the plan), then expand only where playtesting supports it.
 
 ## License
 

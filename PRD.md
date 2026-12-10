@@ -1,84 +1,199 @@
-# After the Republic | Jam PRD v0.2
+# After the Republic | Proof-of-concept plan v0.3
 
-Working title. Design proposal for the December 18 browser jam. Numeric targets are first-playtest settings. The benchmark encounter and its dialogue are original working material.
+Working title.
+This version replaces the v0.2 jam PRD (see git history) with a narrower plan: a one-week proof-of-concept demo.
+The demo is built so it can be entered in the OpenGame jam if it is good enough, and that call is made on the candidate build.
 
-## Player promise
+## What the demo has to prove
 
-Go beneath a settlement built from salvaged machinery. Find a robot with a tool you want. Hear what it uses that tool for. Decide what to do with that knowledge. The site remembers the result even if a different explorer comes back.
+1. **The beat works.** A player sees a machine use a tool, wants the tool, hears what the machine uses it for, and hesitates before choosing.
+2. **The voice carries it.** Two voiced characters make the choice feel like it is about someone, with sound on and with sound muted.
+3. **The tool is worth having.** Whichever way the player gets across the water, the crossing is fun and leads somewhere worth seeing.
+4. **The look can be produced.** The art method below gives a room that reads clearly and looks finished without hand-drawn animation.
 
-For players who enjoy discovering what a place does, hearing unusual characters, and choosing when a fight is worth the risk. The first complete release is one expedition with two materially different resolutions, a safe return, and a playable recovery path after death. Target 5–10 minutes on a first successful visit. Expand only after strangers voluntarily try the other route.
+If these four hold, the larger game (more sites, more machines, generations of explorers) is worth building.
+If one fails, the demo shows which one.
 
-## World and perspective
+## The demo in one paragraph
 
-Advanced automation outlasted the institutions that built it. Human enclaves preserve expertise through apprenticeship, shared tools and radio contact. Underground facilities still manufacture components. A newly printed joint on a centuries-old machine says more about the intervening years than an introductory timeline.
+The enclave's footbridge has washed out and its replacement span lies across the river, too heavy to draw home.
+Below ground, a cable tender carries a magnetic spool that could haul it.
+The tender also uses that spool to hold a slab in place as a crossing it calls "the road."
+The player goes down, watches it work, and either takes the spool by force or frees a jammed counterweight so the tender can help.
+Either way they cross the water, see what lies beyond, and come home to a bridge that works for a different reason.
+Target length is 5 to 10 minutes on a first successful run.
 
-Explore and fight on an orthogonal floor grid drawn from a three-quarter overhead view. At the lift threshold, a single wide illustration reveals the scale of the buried works. At conversation distance, a large portrait shares the screen with the room. Retain the player's position, facing and visible exit throughout the exchange. Resume movement immediately on leaving dialogue. A side-view composition is worth testing for the establishing shot. A second movement or physics system would exceed the week.
+## Scope
 
-## First expedition | The Drawbridge
+**One of each.** One camp, one underground room with a far bank, one machine, two voices, one weapon, one salvaged tool.
 
-The enclave's footbridge has washed out. Its replacement span lies across the river, too heavy to draw home. Below ground a cable tender carries a detachable magnetic spool capable of hauling it. The tender also uses the spool to keep a flooded service crossing open. These facts should be visible before the player commits.
+**In**
+- Movement, dodge and a pry bar attack from a three-quarter overhead view on an orthogonal floor.
+- The tender as a working machine first and an opponent only if attacked.
+- Conversation with a large portrait beside the room, voiced lines and subtitles.
+- Two endings (salvage, alliance) plus retreat.
+- The spool as a tool the player uses, with the same behavior the tender showed.
+- A short far bank that pays off the crossing.
+- A minimal death and successor path.
+- A local save that survives a page reload.
+
+**Cut from v0.2, kept as backlog**
+- The ranged starter weapon and loadout choice.
+- Explorer traits, the three-successor pick and extraction perks.
+- Finite-charge equipment and the lockdown chamber.
+- Tester-driven selection between art treatments.
+- Hand-animated walk cycles.
+
+## Walkthrough
 
 | Beat | What the player does | What they see or hear |
 |---|---|---|
-| Camp | Pass the slack bridge cable on the way to the lift. Choose a pry bar or short-range pulse sidearm. | A rigger tests the cable, listens, and says “Still on the far bank. I can hear the hook.” |
-| Descent | Walk to the gallery. Mark the way back. | A tiny explorer crosses the foreground of an immense winding drum. A fresh white ceramic replacement tooth interrupts the worn gear ring. |
-| Discovery | Watch the tender fire its spool across the channel and reel a slab into place. | Same silhouette, sound and travel arc that the equipped item will use later. Let the player notice it before displaying the pickup name. |
-| Investigation | Follow the moving cable to a jammed counterweight. Inspect its bent retaining pin. | Scraped paint shows the intended direction of travel. Inspection unlocks a specific proposal in conversation. |
-| Decision | Ask for help, attack the tender, or withdraw. | The tender answers through a little speaker aimed at the water. It calls the slab “the road.” |
-| Return | Deliver the portable spool or reconnect the tender's surface drive. | The same camp map gains a walkable bridge. The source of its power and the next greeting distinguish the outcomes. |
+| Camp | Pass the slack bridge cable on the way to the lift. Pick up the pry bar. | The rigger tests the cable, listens, and says "Still on the far bank. I can hear the hook." |
+| Descent | Walk from the lift into the gallery. | The room opens onto black water with the far bank visible and out of reach. |
+| Discovery | Watch the tender fire its spool across the channel and reel a slab into place. | The same silhouette, sound and travel arc the spool will have in the player's hands. No pickup name yet. |
+| Investigation | Follow the moving cable to a jammed counterweight. Inspect its bent retaining pin. | Scraped paint shows the intended direction of travel. Inspecting unlocks a proposal in conversation. |
+| Decision | Ask for help, attack the tender, or withdraw. | The tender answers through a little speaker aimed at the water. |
+| Crossing | Cross to the far bank with the spool, or carried by the tender. | See "The far bank" below. |
+| Return | Come back up to camp. | The same camp map gains a walkable bridge. What powers it and what the rigger says differ by ending. Credits follow. |
 
-### Two resolutions worth playing
+### The three ways it can go
 
-**Take the spool.** The tender braces, marks a straight firing lane, launches, then pauses to rewind. A melee explorer can dodge across the lane and close during rewind. A ranged explorer can use a pier for cover and fire during recovery. Defeat guarantees its identifiable spool. Equip it and use a marked anchor to cross the channel. At camp, mount it long enough to haul the bridge into place, then take it back. The player owns the tool. On revisiting the gallery the tender is silent and its service crossing has sagged.
+**Take the spool.**
+The tender gives one warning, then braces, marks a straight firing lane, launches, and pauses to rewind.
+The player dodges across the lane and closes during the rewind.
+Defeat always drops the spool.
+At camp it is mounted on the winch and hauls the bridge into place.
+On the way out, the tender is silent and its slab crossing has sagged into the water.
 
-**Free the counterweight.** Find the bent pin, ask the tender to slacken its line, and move the pin during the slack interval. No permanent class or item gate. The counterweight takes the slab's load, freeing the tender to drive the surface cable. The camp gets a working bridge and the underground crossing stays usable. The spool remains on the tender. On a return visit it recognizes the enclave's radio call and offers a lift across. This route trades portable equipment for a durable relationship and route.
+**Free the counterweight.**
+The player finds the bent pin, asks the tender to slacken its line, and pulls the pin during the slack interval.
+The counterweight takes the slab's load, which frees the tender to drive the surface cable.
+The camp gets a working bridge and the tender keeps its spool.
+The tender recognizes the enclave afterward and offers a lift across.
 
-**Retreat.** Keep carried finds if you reach camp. Inspecting a clue survives departure. The machine reholsters after losing contact. A player arriving without understanding the room can come back prepared. Every route should remain intelligible with audio muted.
+**Retreat.**
+The player can leave at any point before or during the fight.
+The tender reholsters after losing contact.
+Anything inspected stays known, so a player who left confused can return prepared.
 
-## Voice and decision design
+### The far bank
 
-Two principal voices are enough for the slice. Cast the rigger with dry warmth, short breaths after physical effort, and the vocabulary of someone who works with tension every day. Cast the tender as an attentive operator who has spent a long time listening. Its voice can be soft and precise even when the chassis is huge. Record clean performances first. Apply a light speaker treatment after selecting the take.
+The far bank is the payoff for the crossing and the answer to "why did I want that tool."
 
-| Trigger | Original audition line | Performance direction |
+- **With the spool:** the player fires it at marked anchors and is reeled across three gaps, the last one timed against moving machinery.
+- **With the tender:** the tender fires its own line and carries the player over the same gaps, talking as it goes.
+- **At the end:** a ledge overlooking the winding hall, shown as one wide illustration: a drum the size of a building, and one freshly made ceramic tooth in a worn gear ring.
+  Something down here is still making parts.
+- **To carry home:** one keepsake from the ledge that appears at camp in the final scene.
+
+The far bank is short: three crossings and the overlook.
+It must be completable on either route and must never trap the player on the wrong side.
+
+### Death and the successor
+
+One version only.
+
+- At zero health the explorer dies and a body is left at the last safe floor position, holding whatever they carried.
+- A new named explorer starts at camp.
+- Reaching the body returns the carried items once and shows the dead explorer's name.
+- The first time a successor reaches a body in the gallery, the tender says its line about the two sets of steps.
+- Dying repeatedly in the same place must stay recoverable, and nothing essential may sit only on a body.
+
+## Voice
+
+Two voices: the rigger at camp and the tender below.
+The rigger has dry warmth and the vocabulary of someone who works with tension every day.
+The tender is an attentive operator who has spent a long time listening, soft and precise even though the chassis is huge.
+The explorer's replies are selectable text.
+
+| Trigger | Line | Direction |
 |---|---|---|
-| First greeting | “Mind the yellow step. It used to be a little higher.” | Routine courtesy. The machine assumes you belong here. |
-| Ask for spool | “You can have it when someone else holds the road.” | A practical answer. Leave room for the player to hear an offer or a refusal. |
-| Counterweight inspected | “You found the pin? Good. When I say slack, pull.” | First hint of professional trust. |
-| Slack interval | “Now. Easy … there.” | Match delivery to movement. Also show a slack cable and visual prompt. |
-| Threat | “Behind the pier, please. Last time I missed.” | One warning before hostility. Give the player time to leave. |
-| Successor arrives after a death here | “There were two sets of steps coming in. Only yours are going out.” | Quiet concern. Play once when the successor reaches the body. |
-| Camp, alliance outcome | “That's someone on the other end. Feel it? Three short pulls.” | Rigger realizes the machine is responding. |
-| Camp, salvage outcome | “That'll hold. Where'd you find a spool with a coat of fresh paint?” | Genuine curiosity. Leave judgment to the player. |
+| First greeting | "Mind the yellow step. It used to be a little higher." | Routine courtesy. The machine assumes you belong here. |
+| Ask for spool | "You can have it when someone else holds the road." | A practical answer that could be an offer or a refusal. |
+| Counterweight inspected | "You found the pin? Good. When I say slack, pull." | First hint of professional trust. |
+| Slack interval | "Now. Easy ... there." | Matched to the movement, with a slack cable and a visual prompt. |
+| Threat | "Behind the pier, please. Last time I missed." | One warning before hostility, with time to leave. |
+| Successor reaches a body | "There were two sets of steps coming in. Only yours are going out." | Quiet concern. Plays once. |
+| Camp, alliance ending | "That's someone on the other end. Feel it? Three short pulls." | The rigger realizes the machine is responding. |
+| Camp, salvage ending | "That'll hold. Where'd you find a spool with a coat of fresh paint?" | Genuine curiosity. Judgment is left to the player. |
 
-Budget 16–24 short clips including variants. Keep the explorer's replies as selectable text. Give each clip a speaker, subtitle, event, required world flags, priority and replay rule. Never overlap conversations. Suppress repeated warnings and suspend hostile timers while a choice is open. Allow skipping and replaying a critical line. Store clips locally in the build and track voice model, license, generation date and edits. One quiet stretch after the encounter lets the player hear its consequence.
+Add lines for the tender's crossing on the alliance route and a few short combat and idle barks, for 16 to 24 clips in total.
 
-## RPG rules and persistent state
+Rules for playback:
+- Every clip has a speaker, subtitle, trigger, required world flags and a replay rule.
+- Conversations never overlap, and hostile timers pause while a choice is open.
+- Lines can be skipped, and every route stays understandable with audio muted.
+- Clips ship inside the build, with the voice model, license, generation date and edits recorded for each.
 
-- **Controls.** WASD moves, mouse aims, primary click attacks, Space dodges, E interacts, Q swaps equipped weapon, Esc closes dialogue or pauses. Support keyboard selection and readable focus in every choice.
-- **Builds.** Starter loadout changes spacing. Start melee with faster dodge recovery or ranged with a faster reload. Both can negotiate and complete the expedition. First successful extraction offers a choice of one movement or equipment perk. Tune for a visible difference on the next trip.
-- **Failure.** Zero health ends that explorer's life. Move carried item instances into a body at the last reachable floor coordinate. Inspecting the body shows name, trait, cause and possessions. Transfer loot once, keep the memorial record. Offer three named successors with one visible randomized trait and serviceable starter gear.
-- **Inheritance.** Save discoveries, durable routes, machine disposition, camp upgrades and corpses across generations. Personal perks expire at death. Never place an essential objective exclusively behind a door requiring the dropped item. Several deaths in the same place must remain recoverable.
-- **Lockdown.** For a second encounter only, test an optional sealed chamber. Warn with a closing gate and a visible mechanical override before commitment. Verify the escape works with either starter loadout. Seasons and visitors conditional on season plus death location belong in the future backlog.
-- **Rare equipment.** Later finds may have finite, irreplaceable charges. Display remaining uses before commitment. The first spool is a reusable teaching item so experimentation cannot make the expedition unwinnable.
+## Art method
 
-## Build plan and boundaries
+The treatment is **Ceramic Depths** from the [art direction guide](ART_DIRECTION.md): bone-white ceramic against deep blue-green iron, with a coral warning color.
+The guide's prompts still apply; the production method below replaces its hand-animation steps.
 
-Phaser 3, TypeScript and Vite. Ship static assets and a versioned local save. Represent each room, interactable, item definition and encounter with stable IDs. Store unique item instances separately from equipment definitions. Use the same spool behavior for the tender and explorer. Encode the two encounter outcomes as mutually exclusive states. Save death/inventory transfer, extraction and camp upgrades as complete transactions. Restore health and position safely after a page reload. Write tests specifically for repeated transfers, duplicate upgrades and interrupted transitions.
+- **Rooms are painted backdrops.** One image for the gallery and far bank, and one for camp with two edited variants for the endings. Collision, anchors and interactables are laid over the image as data.
+- **The tender is built from parts.** Body, arch, legs, horn and spool are separate pieces moved in code. The spool is its own piece so the tender and the player use the same object.
+- **The explorer is small and cloaked.** A few frames per facing, with the mantle hiding the legs, plus attack and dodge poses.
+- **Portraits are single images.** One neutral tender portrait with attentive and alarmed edits, and one rigger portrait.
+- **The overlook is one illustration.**
+- **Effects are drawn in code.** Cable, firing lane, sparks, water shimmer and lighting.
 
-| Day | Deliverable | Pass condition |
+Logical frame 640 by 360, drawn nearest-neighbor at integer zoom where space allows, with the camera and HUD adapting to the window.
+Every generated image needs cleanup to one consistent pixel size before it goes in.
+Graybox shapes stand in until each piece of art is ready, so code never waits on art.
+
+## Controls
+
+WASD moves, the mouse aims, left click attacks or fires the spool, Space dodges, E interacts, Esc closes dialogue or pauses.
+Every choice can be made with the keyboard and shows a readable focus.
+
+## Build
+
+Phaser 3, TypeScript and Vite, shipped as a static bundle with all assets local.
+
+- Rooms, interactables, items and encounters are data with stable IDs.
+- One spool behavior is shared by the tender and the explorer.
+- The two endings are mutually exclusive saved states.
+- Death with item transfer, the ending and the camp change are each saved as a single complete step.
+- Reloading the page restores a safe position and never duplicates an item or an upgrade.
+- Automated tests cover the save steps above; movement, combat and both routes are checked by playing them.
+
+## Order of work
+
+Each step ends with something that can be played.
+Art and voice generation run alongside from the first step, because they depend on outside tools.
+
+| Step | Deliverable | Pass condition |
 |---|---|---|
-| 1 | Graybox gallery, starter movement, collision, dodge, sample voice and three art treatments | Recognize the explorer, spool, exit and threat lane at actual browser size. |
-| 2 | One enemy with both combat approaches and guaranteed salvage | Equip the same tool you saw and use it across a gap. |
-| 3 | Counterweight puzzle, voice branches, retreat, camp before/after | Two playthroughs finish in observably different states. |
-| 4 | Death, successor choice, body and save/reload | Recover a previous explorer's item once across a browser refresh. |
-| 5 | Final scene, portraits, reactive recordings, captions and mix | A blind tester can follow the encounter both with sound and muted. |
-| 6 | External playtest, accessibility, resize and startup profiling | Fix blockers before adding content. |
-| 7 | Complete candidate and submission checks | Play from a fresh save to credits and through a successor run in the hosted preview. |
+| 1 | Project scaffold, graybox gallery, movement, collision, dodge, one sample voice line, a placeholder build deployed to OpenGame as a private preview | The explorer, exit and water read clearly at browser size, and the deploy pipeline is known to work. |
+| 2 | The tender: working routine, warning, fight, guaranteed spool drop, spool usable by the player | The player uses the same tool they watched, across a gap. |
+| 3 | Counterweight route, conversation with portraits and subtitles, retreat, camp before and after | Two playthroughs end in visibly different states. This is the full loop. |
+| 4 | The far bank on both routes, the overlook, death and successor, save and reload | Both routes reach the overlook, and a body's items are recovered once across a page refresh. |
+| 5 | Final backdrops, tender parts, explorer, portraits, all voice clips, mix | The demo is followable with sound on and with sound muted. |
+| 6 | Polish, the five required window sizes, startup and frame rate, one or two outside players | Blockers fixed before anything is added. |
+| 7 | Candidate build and submission checks | A fresh save plays to credits on both routes, and through a death, in the hosted preview. |
 
-Keep one camp, one underground site, one named machine and two voices until both outcomes work. Extra depths, procedural room generation, city management and a regional map can wait. When behind, cut the establishing shot, extra variants and optional lockdown first. Preserve the voice performance, salvage interaction, meaningful peaceful route and ending.
+**Dates that are fixed:** candidate published by December 16, entries close December 18 at 11:59 pm PT.
 
-## Playtest and release gates
+**If behind, cut in this order:** the timed third crossing, the keepsake, the tender's portrait variants, extra barks, the overlook illustration.
+Never cut the voice, the spool in the player's hands, the peaceful route or the ending.
 
-Recruit three fresh testers. Observe silently. Record when they notice the tool, how they discover the first choice, why they fought or helped, whether they found the exit, and what they think changed at home. Ask “What did you want to do when you first saw the machine?” and “What would make you come back?” If everyone shoots before hearing it, change the approach animation or first sightline. If everyone chooses repair because the game labels it virtuous, show the practical value of keeping the spool. If players miss the radio response, fix the mix before adding lines.
+## Checks before calling it done
 
-Target a first meaningful action in 30 seconds. Check both branches and retreat from a clean save, death on each side of the crossing, repeated looting, reload after bridge repair, lost window focus, muted play and subtitle clipping. Boot without external services. Target under 50 MB before play, under 10 seconds to playable and 45+ median fps at 1080p. Review [jam requirements](JAM_RULES.md) before any submission. [Art guide and generation prompts](ART_DIRECTION.md).
+- Both endings and retreat from a clean save.
+- Death on each side of the water, and twice in the same place.
+- Looting a body twice gives nothing the second time.
+- Reload after the bridge is fixed.
+- Window loses focus mid-fight and mid-dialogue.
+- Muted play, and subtitles at the smallest window size.
+- Boots with no network, under 50 MB before play, playable in under 10 seconds, 45 fps or better at 1080p.
+- Everything in the [jam requirements](JAM_RULES.md).
+
+## Questions to ask outside players
+
+- What did you want to do when you first saw the machine?
+- Why did you fight, help or leave?
+- What do you think changed at home?
+- Would you play the other way?
+
+If everyone attacks before hearing the tender, change the first sightline or the approach.
+If everyone helps because it feels like the labeled good choice, make the value of owning the spool more visible.
