@@ -27,6 +27,13 @@ async function focusIsVisible(page: Page): Promise<boolean> {
   });
 }
 
+/** The crate's pry bar is reached from the west: the crate itself blocks a straight line from the start. */
+async function takePryBar(page: Page): Promise<void> {
+  await walkTo(page, 200, 362);
+  await walkTo(page, 256, 362);
+  await pressInteract(page, 'Take the pry bar');
+}
+
 const focusedText = (page: Page) => page.evaluate(() => document.activeElement?.textContent?.trim() ?? '');
 
 test('the game opens on a title screen that holds the world still', async ({ page }) => {
@@ -36,7 +43,7 @@ test('the game opens on a title screen that holds the world still', async ({ pag
   await expect(page.locator('.title-screen')).toBeVisible({ timeout: 5000 });
   expect(Date.now() - started, 'the title is up within a few seconds even on a slow runner').toBeLessThan(5000);
   await page.waitForFunction(() => window.__atr?.ready === true, null, { timeout: 30_000 });
-  await expect(page.locator('h1')).toHaveText('After the Republic');
+  await expect(page.locator('.title-screen h1')).toHaveText('After the Republic');
   await expect(page.locator('.title-premise')).not.toBeEmpty();
   // No save yet: no Continue.
   expect(await page.locator('.title-menu button:visible').allTextContents()).toEqual(['New game', 'Sound: on']);
@@ -62,14 +69,13 @@ test('keyboard and mouse both work, with a visible focus', async ({ page }) => {
   await page.keyboard.press('ArrowDown');
   expect(await focusedText(page)).toBe('Sound: on');
   expect(await focusIsVisible(page)).toBe(true);
-  await page.keyboard.press('Tab');
-  await page.keyboard.press('ArrowUp');
+  // S and W move too, and wrap around the two buttons.
   await page.keyboard.press('s');
+  expect(await focusedText(page)).toBe('New game');
+  await page.keyboard.press('w');
+  expect(await focusedText(page)).toBe('Sound: on');
   expect(await focusIsVisible(page)).toBe(true);
   // Space toggles the focused sound button (a native button).
-  await page.keyboard.press('ArrowUp');
-  await page.keyboard.press('ArrowDown');
-  expect(await focusedText(page)).toBe('Sound: on');
   await page.keyboard.press('Space');
   expect(await focusedText(page)).toBe('Sound: off');
   expect(await page.evaluate(() => window.__atr?.soundOn())).toBe(false);
@@ -81,7 +87,9 @@ test('keyboard and mouse both work, with a visible focus', async ({ page }) => {
   expect(await titleOpen(page)).toBe(false);
   await expect.poll(() => page.evaluate(() => window.__atr?.sceneRunning())).toBe(true);
   await page.waitForTimeout(400);
-  await walkTo(page, 230, 248);
+  // Taking the pry bar saves the game, so the next visit offers Continue.
+  await takePryBar(page);
+  await expect.poll(() => page.evaluate((k) => localStorage.getItem(k), SAVE_KEY)).not.toBeNull();
 
   // The mouse works the same way.
   await openTitle(page);
@@ -98,7 +106,9 @@ test('New game asks before it discards a saved game; Continue goes on from it', 
   expect(await focusedText(page)).toBe('Continue');
 
   // Ask, then back out with Esc: nothing is lost, and focus returns to the button.
-  await page.locator('.title-menu button', { hasText: 'New game' }).click();
+  await page.keyboard.press('ArrowDown');
+  expect(await focusedText(page)).toBe('New game');
+  await page.keyboard.press('Enter');
   await expect(page.locator('.confirm')).toBeVisible();
   await expect(page.locator('.confirm [role], .confirm-panel h2')).toHaveText('Start over?');
   expect(await focusedText(page)).toBe('Keep my game');
@@ -214,8 +224,7 @@ test('without storage the game still plays, and says once that progress will not
   // Said on the title, so not again over the game.
   await expect(page.locator('.notice')).toBeHidden();
   await page.waitForTimeout(500);
-  await walkTo(page, 256, 362);
-  await pressInteract(page, 'Take the pry bar');
+  await takePryBar(page);
   await expect.poll(() => page.evaluate(() => window.__atr?.state().inventory.map((i) => i.defId))).toEqual(['pry-bar']);
   // A sound choice still works for this visit.
   await page.keyboard.press('Escape');
@@ -240,8 +249,7 @@ test('with the title skipped and no storage, a notice says it once over the game
   });
   await boot(page);
   await expect(page.locator('.notice')).toHaveText('Progress will not be saved in this browser.');
-  await walkTo(page, 256, 362);
-  await pressInteract(page, 'Take the pry bar');
+  await takePryBar(page);
   await expect.poll(() => page.evaluate(() => window.__atr?.state().inventory.length)).toBe(1);
   expect(errors).toEqual([]);
 });
@@ -255,8 +263,7 @@ test('a save that fails later is reported once and play goes on', async ({ page 
       throw new DOMException('The quota has been exceeded.', 'QuotaExceededError');
     };
   });
-  await walkTo(page, 256, 362);
-  await pressInteract(page, 'Take the pry bar');
+  await takePryBar(page);
   await expect(page.locator('.notice')).toHaveText('Progress will not be saved in this browser.');
   await page.evaluate(() => {
     document.querySelector<HTMLElement>('.notice')?.setAttribute('hidden', '');
@@ -283,8 +290,8 @@ test('losing window focus mid-conversation pauses and resumes cleanly', async ({
   await expect(page.locator('.pause')).toBeVisible();
   expect(await page.evaluate(() => window.__atr?.paused())).toBe(true);
   // Keys pressed while stopped do nothing (the conversation does not take them either).
+  // (Enter would press the focused Resume button, as it should, so only a choice key is tried.)
   await page.keyboard.press('2');
-  await page.keyboard.press('Enter');
   expect((await page.evaluate(() => window.__atr?.talk()?.text)) ?? null).toBe(said);
   await page.locator('.pause button', { hasText: 'Resume' }).click();
   await expect(page.locator('.pause')).toBeHidden();

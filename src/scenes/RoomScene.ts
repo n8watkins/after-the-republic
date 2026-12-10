@@ -144,6 +144,8 @@ export class RoomScene extends Phaser.Scene {
         : () => {};
 
     const offState = this.session.store.subscribe(() => this.refreshFlags());
+    // The title may already be up when the scene starts: its buttons need the keys too.
+    if (this.session.halted) this.input.keyboard?.disableGlobalCapture();
     const offPause = this.session.onPause((paused) => this.onPause(paused));
     const offNew = this.session.onNewGame(() => this.scene.restart());
     this.cleanups = [offState, offPause, offNew, offTitle, ...this.features.map((f) => () => f.dispose?.())];
@@ -362,6 +364,9 @@ export class RoomScene extends Phaser.Scene {
    * two toggles landed close together.
    */
   private onPause(paused: boolean): void {
+    // While a menu is up, Space and the arrows belong to its buttons: Phaser must not swallow them.
+    if (paused) this.input.keyboard?.disableGlobalCapture();
+    else this.input.keyboard?.enableGlobalCapture();
     if (paused) {
       // Already stopped (the title holds the scene too): Phaser would warn.
       if (this.sys.isActive()) this.sys.pause();

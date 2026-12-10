@@ -9,7 +9,7 @@ import {
   spoolAcross,
   walkToLip,
 } from '../../e2e/farbankRoute';
-import { boot, bootWithSave, clickRoom, explorer, gallerySave, pressInteract, tender, waitForRoom, waitForTender, walkTo } from '../../e2e/helpers';
+import { clickRoom, explorer, gallerySave, pressInteract, seedSave, tender, waitForRoom, waitForTender, walkTo } from '../../e2e/helpers';
 
 /**
  * The demo clips, played by real keyboard and mouse input against the built
@@ -23,7 +23,22 @@ import { boot, bootWithSave, clickRoom, explorer, gallerySave, pressInteract, te
  */
 const DIR = process.env.ATR_DEMO_DIR ?? '';
 
-const talkView = (page: Page) => page.evaluate(() => window.__atr?.talk() ?? null);
+/**
+ * Open the game as a player does: the title screen is shown for a beat, then
+ * the button is pressed (New game on a clean browser, Continue over a save).
+ */
+async function startFromTitle(page: Page, button: 'New game' | 'Continue'): Promise<void> {
+  await page.goto('./');
+  await page.locator('.title-screen').waitFor({ state: 'visible', timeout: 30_000 });
+  await page.waitForFunction(() => window.__atr?.ready === true, null, { timeout: 30_000 });
+  await page.waitForTimeout(2600);
+  await page.locator('.title-menu button', { hasText: button }).click();
+  await page.locator('.title-screen').waitFor({ state: 'hidden' });
+  await page.waitForFunction(() => window.__atr?.sceneRunning() === true);
+  await page.waitForTimeout(500);
+}
+
+const talkView =(page: Page) => page.evaluate(() => window.__atr?.talk() ?? null);
 
 /** Read the line, then pick a reply by its number key. */
 async function reply(page: Page, text: string, readMs = 900): Promise<void> {
@@ -138,7 +153,7 @@ async function fight(page: Page): Promise<void> {
 
 test('salvage: from a fresh save, the fight, the far bank and the overlook, home with the keepsake', async ({ page }) => {
   test.setTimeout(420_000);
-  await boot(page);
+  await startFromTitle(page, 'New game');
   // The pry bar from the crate first: it is what the fight is fought with.
   await walkTo(page, 200, 362);
   await walkTo(page, 256, 362);
@@ -192,7 +207,7 @@ test('salvage: from a fresh save, the fight, the far bank and the overlook, home
 
 test('alliance: from a fresh save, the pin, the tender carries the explorer over the far bank, home with the keepsake', async ({ page }) => {
   test.setTimeout(420_000);
-  await boot(page);
+  await startFromTitle(page, 'New game');
   await walkTo(page, 420, 290);
   await quiet(page);
   await downToGallery(page);
@@ -254,13 +269,15 @@ test('alliance: from a fresh save, the pin, the tender carries the explorer over
 
 test('death: a fall in the fight, the card, the successor, and the body found', async ({ page }) => {
   test.setTimeout(240_000);
-  await bootWithSave(
+  // A save in the gallery with one health left: the title offers Continue, so that is pressed.
+  await seedSave(
     page,
     gallerySave({
       explorer: { name: 'Ines', x: 112, y: 392, facing: 'right', health: 1, maxHealth: 5 },
       flags: { 'taken:camp.pry-bar': true, 'tender.warned': true },
     }),
   );
+  await startFromTitle(page, 'Continue');
   await walkTo(page, WATCH.x, WATCH.y);
   await waitForTender(page, (t) => t.phase === 'hold');
   await walkTo(page, BESIDE.x - 40, BESIDE.y);
