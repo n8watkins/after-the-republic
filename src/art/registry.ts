@@ -2,6 +2,8 @@ import { CHARACTER_FRAME, type ArtId } from '../core/artIds';
 import { ROOMS } from '../core/rooms';
 import { drawRoomBackdrop } from './draw/backdrops';
 import { drawExplorerSheet, drawRiggerSheet, drawShadow } from './draw/characters';
+import { drawBench, drawCapstan, drawMarker, drawRailing, drawRunPost, drawTooth } from './draw/farbank';
+import { drawOverlook } from './draw/overlook';
 import type { PortraitMood } from '../core/talk/conversation';
 import { drawRiggerPortrait, drawTenderPortrait } from './draw/portraits';
 import {
@@ -57,11 +59,23 @@ const code = (draw: () => PixelCanvas): ArtSource => ({ kind: 'code', draw });
  * and origin (or update them to match the image). Nothing else changes.
  */
 export const ART: Readonly<Record<ArtId, ArtEntry>> = {
-  explorer: { source: code(drawExplorerSheet), frames: CHARACTER_FRAME, origin: feet },
+  explorer: { source: code(() => drawExplorerSheet('ochre')), frames: CHARACTER_FRAME, origin: feet },
+  'explorer.madder': { source: code(() => drawExplorerSheet('madder')), frames: CHARACTER_FRAME, origin: feet },
+  'explorer.sea': { source: code(() => drawExplorerSheet('sea')), frames: CHARACTER_FRAME, origin: feet },
+  'explorer.slate': { source: code(() => drawExplorerSheet('slate')), frames: CHARACTER_FRAME, origin: feet },
+  'explorer.linen': { source: code(() => drawExplorerSheet('linen')), frames: CHARACTER_FRAME, origin: feet },
   rigger: { source: code(drawRiggerSheet), frames: CHARACTER_FRAME, origin: feet },
   shadow: { source: code(drawShadow), origin: center },
   'item.pry-bar': { source: code(drawPryBar), origin: feet },
   'item.spool': { source: code(drawSpool), origin: center },
+  'item.tooth': { source: code(drawTooth), origin: feet },
+  'prop.marker': { source: code(drawMarker), origin: feet },
+  'prop.bench': { source: code(drawBench), origin: feet },
+  'prop.capstan': { source: code(drawCapstan), origin: { x: 0.5, y: 0.87 } },
+  'prop.run-post': { source: code(drawRunPost), origin: feet },
+  'prop.railing': { source: code(drawRailing), origin: feet },
+  'room.farbank.backdrop': { source: code(() => drawRoomBackdrop(ROOMS.farbank)), origin: topLeft },
+  'illustration.overlook': { source: code(drawOverlook), origin: topLeft },
   'tender.body': { source: code(drawTenderBody), origin: feet },
   'tender.arch': { source: code(drawTenderArch), origin: feet },
   /** Hip at the top, so a leg swings from it. */

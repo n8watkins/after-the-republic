@@ -1,9 +1,18 @@
 import type Phaser from 'phaser';
-import { bridgeDueOnArrival, canMountSpool, endCardDue, endingLine, fixBridge, markEndCardSeen } from '../core/ending';
+import {
+  bridgeDueOnArrival,
+  canMountSpool,
+  deliverKeepsake,
+  endCardDue,
+  endingLine,
+  fixBridge,
+  keepsakeLine,
+  markEndCardSeen,
+} from '../core/ending';
 import type { ExplorerSim } from '../core/explorer';
 import type { Vec } from '../core/geometry';
 import type { Interactable } from '../core/rooms/types';
-import { LOOP_FLAGS, hasFlag } from '../core/state';
+import { FAR_FLAGS, LOOP_FLAGS, hasFlag } from '../core/state';
 import type { GameSession } from '../game/session';
 import type { RoomFeature } from './feature';
 import { drawCable } from './views/cables';
@@ -62,6 +71,16 @@ export class CampWorks implements RoomFeature {
       if (t === 'zone:camp.far-shore') this.reachFarShore();
     });
 
+    // The keepsake goes on the rigger's bench the moment it reaches camp (one saved step).
+    let keepsake = false;
+    session.store.update((s) => {
+      keepsake = deliverKeepsake(s);
+    });
+    if (keepsake) {
+      session.save();
+      session.hud.showFound('Worn gear tooth', "Left on the rigger's bench.");
+    }
+
     if (bridgeDueOnArrival(state)) {
       // Back from below after the alliance: the line is already pulling.
       session.store.update((s) => fixBridge(s));
@@ -71,6 +90,8 @@ export class CampWorks implements RoomFeature {
       // Catch up on the rigger's line if a reload cut the scene short (it plays once).
       session.emit('event:camp.bridge-fixed');
     }
+    // The rigger's word on it (plays once; a reload before it played catches up).
+    if (hasFlag(session.store.get(), FAR_FLAGS.keepsakeHome)) session.emit('event:camp.keepsake-home');
     this.draw(0);
   }
 
@@ -203,6 +224,7 @@ export class CampWorks implements RoomFeature {
       }
     });
     this.session.save();
-    this.session.showEndCard(endingLine(state.outcome));
+    const keepsake = keepsakeLine(state);
+    this.session.showEndCard(keepsake ? [endingLine(state.outcome), keepsake] : [endingLine(state.outcome)]);
   }
 }

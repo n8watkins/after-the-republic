@@ -34,14 +34,21 @@ export function drawRoomBackdrop(room: RoomDef): PixelCanvas {
     }
   }
   for (const a of byKind('path')) path(c, a, rnd);
+  for (const a of byKind('ledge')) ledge(c, a, rnd);
+  for (const a of byKind('hall')) hall(c, a, rnd);
   for (const a of byKind('water')) water(c, a, rnd);
+  for (const a of byKind('drop')) drop(c, a, rnd);
   for (const a of byKind('river')) river(c, a, rnd);
   // The slab itself is drawn in code; the backdrop shows where it belongs.
   for (const a of byKind('slab-lane')) slabLandings(c, a);
   if (room.mood === 'deep') darkenAwayFromLight(c, room);
   for (const a of byKind('wall')) wall(c, a, room, rnd);
   for (const a of byKind('cliff')) cliff(c, a, room, rnd);
-  for (const a of byKind('doorway')) doorway(c, a);
+  for (const a of byKind('doorway')) {
+    if (a.y + a.h >= room.height) southDoorway(c, a);
+    else doorway(c, a);
+  }
+  if (byKind('ledge').length > 0) cableRun(c, room);
   return c;
 }
 
@@ -140,6 +147,9 @@ function darkenAwayFromLight(c: PixelCanvas, room: RoomDef): void {
     if (a.kind === 'alcove') lights.push({ x: a.x + a.w / 2, y: a.y + a.h, w: 0, h: 0, r: 120 });
     if (a.kind === 'water') lights.push({ x: a.x + a.w / 2, y: a.y, w: 0, h: a.h, r: 200 });
     if (a.kind === 'tender-bay') lights.push({ x: a.x + a.w / 2, y: a.y + a.h / 2, w: 0, h: 0, r: 170 });
+    // The hall beyond the far bank's lip gives off a faint glow from below.
+    if (a.kind === 'hall') lights.push({ x: a.x, y: 96, w: 0, h: a.h - 128, r: 260 });
+    if (a.kind === 'doorway' && a.y + a.h >= room.height) lights.push({ x: a.x + a.w / 2, y: a.y, w: 0, h: 0, r: 130 });
   }
   for (let y = 0; y < c.height; y += 1) {
     for (let x = 0; x < c.width; x += 1) {
@@ -351,4 +361,120 @@ function doorway(c: PixelCanvas, a: Area): void {
     const inset = rr - Math.sqrt(rr * rr - (rr - dy) * (rr - dy));
     return [x0 + inset, x1 - inset];
   }, '#05090B');
+}
+
+/**
+ * A doorway through a south wall, seen from above: a dark gap with porcelain
+ * jambs and a worn threshold, the way back.
+ */
+function southDoorway(c: PixelCanvas, a: Area): void {
+  c.rect(a.x, a.y, a.w, a.h, '#05090B');
+  c.rect(a.x - 4, a.y, 4, a.h, S.porcelainShade);
+  c.vline(a.x - 4, a.y, a.y + a.h - 1, P.porcelain);
+  c.rect(a.x + a.w, a.y, 4, a.h, S.porcelainShade);
+  c.vline(a.x + a.w + 3, a.y, a.y + a.h - 1, S.slateLift);
+  // Threshold, worn pale in the middle where feet go.
+  c.rect(a.x, a.y, a.w, 3, S.slateLift);
+  c.rect(a.x + 12, a.y, a.w - 24, 2, S.porcelainShade);
+  c.hline(a.x, a.x + a.w - 1, a.y + 3, P.ink);
+}
+
+/** A far bank ledge: old ceramic paving over iron, cooler than the gallery floor. */
+function ledge(c: PixelCanvas, a: Area, rnd: () => number): void {
+  tiles(c, a, '#233B3D', '#25403F', '#1B3032', rnd);
+  // A worn track down the middle where something has walked for years.
+  const mid = a.x + a.w / 2;
+  for (let y = a.y + 2; y < a.y + a.h - 2; y += 1) {
+    for (let x = mid - 18; x < mid + 18; x += 1) if (rnd() < 0.08) c.px(x, y, S.slateLift, 0.5);
+  }
+  // One freshly fired plate per ledge, chalk-white against the old ones.
+  const fx = Math.floor((a.x + 8 + rnd() * (a.w - 48)) / 32) * 32;
+  const fy = Math.floor((a.y + 64 + rnd() * (a.h - 128)) / 32) * 32;
+  if (fx >= a.x && fx + 32 <= a.x + a.w) {
+    c.rect(fx + 1, fy + 1, 31, 31, '#3A5552');
+    c.hline(fx + 1, fx + 31, fy + 1, '#4A6763');
+  }
+}
+
+/**
+ * A drop: a shaft with nothing below. Ceramic curbs on both lips, the lined
+ * walls falling away into dark, and a faint cold glint far down.
+ */
+function drop(c: PixelCanvas, a: Area, rnd: () => number): void {
+  c.rect(a.x, a.y, a.w, a.h, '#04080A');
+  // The shaft's inner walls, lit near the top edge and gone by the middle.
+  for (let x = 0; x < 16; x += 1) {
+    const fade = 1 - x / 16;
+    c.vline(a.x + x, a.y, a.y + a.h - 1, S.inkLift, 0.55 * fade);
+    c.vline(a.x + a.w - 1 - x, a.y, a.y + a.h - 1, S.inkDeep, 0.7 * fade);
+  }
+  // Courses of the lining, stepping down.
+  for (let y = a.y + 6; y < a.y + a.h; y += 12) {
+    c.hline(a.x + 1, a.x + 10, y, S.slateDeep, 0.8);
+    c.hline(a.x + a.w - 11, a.x + a.w - 2, y + 6, S.inkLift, 0.8);
+  }
+  // A glint far below.
+  for (let i = 0; i < a.h / 10; i += 1) {
+    const x = a.x + a.w / 2 - 12 + rnd() * 24;
+    c.px(x, a.y + rnd() * a.h, P.seaGlass, 0.12 + rnd() * 0.12);
+  }
+  // Curbs.
+  c.rect(a.x - 3, a.y, 3, a.h, S.porcelainShade);
+  c.vline(a.x - 3, a.y, a.y + a.h - 1, P.porcelain);
+  c.vline(a.x - 1, a.y, a.y + a.h - 1, S.iron);
+  c.rect(a.x + a.w, a.y, 3, a.h, S.porcelainShade);
+  c.vline(a.x + a.w, a.y, a.y + a.h - 1, S.iron);
+  c.vline(a.x + a.w + 2, a.y, a.y + a.h - 1, S.ironLift);
+  for (let y = a.y + 6; y < a.y + a.h; y += 16) {
+    c.hline(a.x - 3, a.x - 2, y, S.iron);
+    c.hline(a.x + a.w + 1, a.x + a.w + 2, y, S.inkLift);
+  }
+}
+
+/**
+ * The winding hall past the overlook's lip: open dark, the edge of something
+ * enormous curving down out of sight, and a warm glow far below. The overlook
+ * illustration shows the rest.
+ */
+function hall(c: PixelCanvas, a: Area, rnd: () => number): void {
+  c.rect(a.x, a.y, a.w, a.h, '#03070A');
+  // The rim of the drum, a long pale arc dropping away.
+  for (let y = a.y; y < a.y + a.h; y += 1) {
+    const u = (y - a.y) / a.h;
+    const x = a.x + 22 + Math.round(Math.sin(u * Math.PI) * 26);
+    c.px(x, y, S.slateDeep);
+    c.px(x + 1, y, S.inkLift);
+    if (y % 9 === 0) c.hline(x - 4, x, y, S.slateDeep, 0.7);
+  }
+  // Warm light from far below.
+  for (let i = 0; i < 40; i += 1) {
+    c.px(a.x + rnd() * a.w, a.y + a.h * 0.55 + rnd() * a.h * 0.45, S.ochreDeep, 0.18 + rnd() * 0.2);
+  }
+  // The lip itself.
+  c.rect(a.x, 96, 3, 320, S.porcelainShade);
+  c.vline(a.x, 96, 415, P.porcelain);
+  c.vline(a.x + 2, 96, 415, S.iron);
+}
+
+/**
+ * The tender's cable run along the north wall's face, through brackets, from
+ * a hole in the west wall out into the hall: how it travels the far bank.
+ */
+function cableRun(c: PixelCanvas, room: RoomDef): void {
+  // Along the top of the wall, just behind the plated face.
+  const y = 62;
+  const end = room.areas.find((a) => a.kind === 'hall')?.x ?? room.width;
+  for (let bx = 0; bx < end; bx += 96) {
+    const next = Math.min(end + 40, bx + 96);
+    for (let x = bx; x < next; x += 1) {
+      const u = (x - bx) / (next - bx);
+      const yy = y + Math.round(Math.sin(u * Math.PI) * 2);
+      c.px(x, yy + 1, P.ink);
+      c.px(x, yy, S.porcelainShade);
+    }
+    // Bracket.
+    c.rect(bx + 94, y - 4, 4, 9, S.ironLift);
+    c.hline(bx + 94, bx + 97, y - 4, S.porcelainShade);
+    c.px(bx + 95, y, P.seaGlass);
+  }
 }

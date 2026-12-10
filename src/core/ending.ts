@@ -1,4 +1,4 @@
-import { LOOP_FLAGS, hasFlag, hasItem, type Outcome, type WorldState } from './state';
+import { FAR_FLAGS, LOOP_FLAGS, hasFlag, hasItem, type Outcome, type WorldState } from './state';
 
 /**
  * The camp after: the bridge drawn into place, once, and the end card, once.
@@ -37,6 +37,23 @@ export function markEndCardSeen(state: WorldState): boolean {
   if (!endCardDue(state)) return false;
   state.flags[LOOP_FLAGS.endCardSeen] = true;
   return true;
+}
+
+/**
+ * The keepsake comes home: carried into camp, it goes onto the rigger's bench,
+ * once. One step (the caller saves it): out of the inventory and on the bench
+ * together, so a reload can neither lose it nor show it twice.
+ */
+export function deliverKeepsake(state: WorldState): boolean {
+  if (state.roomId !== 'camp' || hasFlag(state, FAR_FLAGS.keepsakeHome) || !hasItem(state, 'tooth')) return false;
+  state.inventory = state.inventory.filter((i) => i.defId !== 'tooth');
+  state.flags[FAR_FLAGS.keepsakeHome] = true;
+  return true;
+}
+
+/** The end card's line about the keepsake, if it was brought home before the card. */
+export function keepsakeLine(state: Readonly<WorldState>): string | null {
+  return hasFlag(state, FAR_FLAGS.keepsakeHome) ? "The worn gear tooth from the far bank sits on the rigger's bench." : null;
 }
 
 /** Which way it went, in one line, for the end card. */

@@ -10,9 +10,23 @@ import { VoiceDirector } from '../core/voice/director';
 import { SPEAKERS, VOICE_LINES } from '../core/voice/lines';
 import type { Viewport } from '../core/viewport';
 import { ensureSafePosition } from '../core/safety';
+import type { CloakId } from '../core/identity';
+import { DeathCard, type DeathCardInfo } from '../ui/deathCard';
 import { EndCard } from '../ui/endCard';
 import { Hud } from '../ui/hud';
+import { OverlookView } from '../ui/overlook';
+import { WorldLabels } from '../ui/worldLabels';
 import { TalkController } from './talk';
+
+/** Read-only views of far bank state the room scene publishes for the debug hook. */
+export interface FarBankDebug {
+  /** The turning boom: its angle, and whether the line ahead of the explorer is clear for how long. */
+  sweep(): { angle: number; clearMs: number } | null;
+  /** The allied tender on the far bank, if it is here. */
+  companion(): { x: number; y: number; riding: boolean; walking: boolean; carries: number; gap: number | null } | null;
+  /** Times the boom knocked the explorer back. */
+  knockbacks(): number;
+}
 
 /**
  * Everything that outlives a room scene: world state, saving, voice playback,
@@ -28,6 +42,18 @@ export class GameSession {
 
   readonly talk: TalkController;
   private readonly endCard: EndCard;
+  private readonly overlook: OverlookView;
+  private readonly deathCard: DeathCard;
+  private onOverlookClosed: (() => void) | null = null;
+  private onDeathCardClosed: (() => void) | null = null;
+  /** Name tags over things in the room (markers of the fallen). */
+  readonly labels: WorldLabels;
+  /**
+   * During the death beat the world has already moved on to the successor
+   * (saved as one step); the HUD keeps showing the one who fell until the
+   * card is read.
+   */
+  private hudFrozen = false;
 
   /** Voice clock in ms. Advances only while the room scene runs, so pause holds lines. */
   private voiceClock = 0;
@@ -42,6 +68,7 @@ export class GameSession {
   /** The camp's bridge works, while the camp is the room. */
   works: { readonly playing: string | null } | null = null;
   grapple: Grapple | null = null;
+  farbank: FarBankDebug | null = null;
   prompt: string | null = null;
   transitioning = false;
   viewport: Viewport | null = null;
@@ -101,6 +128,9 @@ export class GameSession {
       onKeepExploring: () => this.closeEndCard(),
       onNewGame: () => this.newGame(),
     });
+    this.overlook = new OverlookView(this.hud.element, () => this.closeModal(() => this.onOverlookClosed));
+    this.deathCard = new DeathCard(this.hud.element, () => this.closeModal(() => this.onDeathCardClosed));
+    this.labels = new WorldLabels(this.hud.element);
 
     window.addEventListener('keydown', this.onKeyDown);
     window.addEventListener('pointerdown', this.unlockAudio);
@@ -111,13 +141,59 @@ export class GameSession {
     return this.pausedFlag;
   }
 
-  /** The world is stopped: the pause menu or the end card is up. */
+  /** The world is stopped: the pause menu, the end card, the overlook or the death card is up. */
   get halted(): boolean {
-    return this.pausedFlag || this.endCard.open;
+    return this.pausedFlag || this.modalOpen;
+  }
+
+  private get modalOpen(): boolean {
+    return this.endCard.open || this.overlook.open || this.deathCard.open;
   }
 
   get endCardOpen(): boolean {
     return this.endCard.open;
+  }
+
+  get overlookOpen(): boolean {
+    return this.overlook.open;
+  }
+
+  get deathCardOpen(): boolean {
+    return this.deathCard.open;
+  }
+
+  /** The overlook illustration, over a stopped world; any key returns to play. */
+  showOverlook(cloak: CloakId, onClose: () => void): void {
+    if (this.modalOpen) return;
+    const wasHalted = this.halted;
+    this.onOverlookClosed = onClose;
+    this.cutVoice();
+    this.overlook.show(cloak);
+    if (!wasHalted) this.notifyHalted();
+  }
+
+  /** The death card, naming the one who fell; any key goes on as the successor. */
+  showDeathCard(info: DeathCardInfo, onClose: () => void): void {
+    if (this.modalOpen) return;
+    const wasHalted = this.halted;
+    this.onDeathCardClosed = onClose;
+    this.cutVoice();
+    this.deathCard.show(info);
+    if (!wasHalted) this.notifyHalted();
+  }
+
+  private closeModal(take: () => (() => void) | null): void {
+    const done = take();
+    this.onOverlookClosed = null;
+    this.onDeathCardClosed = null;
+    if (!this.halted) this.notifyHalted();
+    done?.();
+  }
+
+  /** Hold the HUD's health and carrying as they are (the death beat). */
+  freezeHud(frozen: boolean): void {
+    this.hudFrozen = frozen;
+    if (!frozen) this.refreshCarrying();
   }
 
   get voiceTime(): number {
@@ -144,7 +220,7 @@ export class GameSession {
   }
 
   /** The end card, over a stopped world. Play continues after it. */
-  showEndCard(summary: string): void {
+  showEndCard(summary: readonly string[]): void {
     if (this.endCard.open) return;
     const wasHalted = this.halted;
     this.endCard.show(summary);
@@ -226,12 +302,19 @@ export class GameSession {
     this.store.replace(createInitialState());
     this.lastRoomTitle = null;
     this.endCard.hide();
+    this.overlook.hide();
+    this.deathCard.hide();
+    this.onOverlookClosed = null;
+    this.onDeathCardClosed = null;
+    this.labels.clear();
+    this.freezeHud(false);
     this.setPaused(false);
     this.notifyHalted();
     for (const listener of this.newGameListeners) listener();
   }
 
   private refreshCarrying(): void {
+    if (this.hudFrozen) return;
     const state = this.store.get();
     const names = state.inventory.map((i) => getItemDef(i.defId)?.name ?? i.defId);
     this.hud.setCarrying(names);
@@ -248,6 +331,14 @@ export class GameSession {
 
   private readonly onKeyDown = (event: KeyboardEvent): void => {
     this.audio.unlock();
+    if (!this.pausedFlag && this.overlook.open) {
+      this.overlook.handleKey(event);
+      return;
+    }
+    if (!this.pausedFlag && this.deathCard.open) {
+      this.deathCard.handleKey(event);
+      return;
+    }
     if (!this.pausedFlag && this.endCard.open) {
       if (event.key === 'Escape') {
         event.preventDefault();

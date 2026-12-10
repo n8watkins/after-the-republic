@@ -552,3 +552,173 @@ kbd {
   outline: 3px solid var(--ochre);
   outline-offset: 2px;
 }
+
+.end-summary p {
+  margin: 0 0 0.5em;
+}
+
+.end-summary p + p {
+  font-size: 0.85em;
+  color: var(--ochre);
+}
+
+/* ---- The overlook ---- */
+
+.overlook {
+  position: absolute;
+  inset: 0;
+  background: #020507;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.overlook.show {
+  animation: fade-in 1400ms ease-out both;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.overlook-frame {
+  position: absolute;
+  inset: 0;
+}
+
+.overlook-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 35% 60%;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.overlook-text {
+  position: absolute;
+  left: 50%;
+  bottom: var(--hud-gap);
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  width: min(92vw, 34em);
+  padding: 0.6em 1.2em 0.5em;
+  text-align: center;
+  text-shadow: 0 2px 0 #020507;
+}
+
+.overlook-text p {
+  margin: 0 0 0.3em;
+  color: var(--sea-glass);
+  font-size: 0.85em;
+}
+
+.overlook-text .overlook-strong {
+  color: var(--porcelain);
+  font-size: 1.05em;
+  letter-spacing: 0.02em;
+}
+
+.overlook-text .overlook-hint,
+.death-panel .death-hint {
+  margin-top: 0.6em;
+  font-size: 0.62em;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--porcelain);
+  opacity: 0;
+  animation: hint-in 600ms ease 900ms forwards;
+}
+
+@keyframes hint-in {
+  to {
+    opacity: 0.7;
+  }
+}
+
+/* ---- The death card ---- */
+
+.death-card {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(4 8 10 / 0.94);
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.death-card.show {
+  animation: fade-in 1200ms ease-out both;
+}
+
+.death-panel {
+  box-sizing: border-box;
+  width: min(90vw, 26em);
+  padding: 1.1em 1.6em 1em;
+  text-align: center;
+  border-top: 2px solid var(--slate);
+  border-bottom: 2px solid var(--slate);
+}
+
+.death-kicker {
+  margin: 0;
+  font-size: 0.68em;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--sea-glass);
+}
+
+.death-panel h1 {
+  margin: 0.15em 0 0.5em;
+  font-size: 1.7em;
+  font-weight: 400;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.death-lines p {
+  margin: 0 0 0.45em;
+  font-size: 0.9em;
+}
+
+.death-lines .death-next {
+  margin-top: 0.9em;
+  color: var(--ochre);
+}
+
+/* ---- Name tags in the room ---- */
+
+.world-labels {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.world-label {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
+  padding: 0.1em 0.45em;
+  font-size: 0.58em;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  color: var(--porcelain);
+  background: rgb(16 27 33 / 0.72);
+  border-radius: 3px;
+}
+
+.world-label-swatch {
+  width: 0.6em;
+  height: 0.6em;
+  border-radius: 1px;
+}
