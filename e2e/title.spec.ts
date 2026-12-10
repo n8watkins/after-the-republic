@@ -305,9 +305,15 @@ test('losing window focus mid-conversation pauses and resumes cleanly', async ({
 
 test('losing window focus mid-fight pauses the fight and leaves no key stuck', async ({ page }) => {
   const errors = trackErrors(page);
-  await bootWithSave(page, gallerySave({ explorer: { name: 'Ines', x: 556, y: 274, facing: 'up', health: 5, maxHealth: 5 } }));
-  await expect.poll(() => page.evaluate(() => window.__atr?.tender()?.phase)).not.toBeUndefined();
-  // Two blows, and the tender turns on the explorer.
+  // Already warned, so one blow turns the tender on the explorer (a slow runner cannot miss a warning window).
+  await bootWithSave(
+    page,
+    gallerySave({
+      explorer: { name: 'Ines', x: 556, y: 274, facing: 'up', health: 5, maxHealth: 5 },
+      flags: { 'taken:camp.pry-bar': true, 'tender.warned': true },
+    }),
+  );
+  await expect.poll(() => page.evaluate(() => window.__atr?.tender()?.phase), { timeout: 20_000 }).toBe('hold');
   const hit = async () => {
     const p = await page.evaluate(() => window.__atr?.roomToClient(556, 230) ?? null);
     if (!p) throw new Error('roomToClient unavailable');
@@ -316,9 +322,7 @@ test('losing window focus mid-fight pauses the fight and leaves no key stuck', a
     await page.mouse.up();
   };
   await hit();
-  await page.waitForTimeout(450);
-  await hit();
-  await expect.poll(() => page.evaluate(() => window.__atr?.tender()?.mode)).toBe('hostile');
+  await expect.poll(() => page.evaluate(() => window.__atr?.tender()?.mode), { timeout: 15_000 }).toBe('hostile');
 
   // Hold a key away from it, lose focus, let go of the key while stopped.
   await page.keyboard.down('a');
